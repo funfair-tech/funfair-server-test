@@ -30,6 +30,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated Meziantou.Analyzer to 3.0.350
 - Dependencies - Updated Microsoft.VisualStudio.Threading.Analyzers to 18.13.4
 - Dependencies - Updated Nullable.Extended.Analyzer to 1.19.0
+- LoggingTestBase builds service provider and logger lazily instead of in the constructor
 ### Deprecated
 ### Removed
 ### Deployment Changes
