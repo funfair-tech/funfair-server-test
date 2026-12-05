@@ -1549,7 +1549,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [5.6.0] - 2021-08-24
 ### Added
-- Additional asserts in type converter base classes - converting null input makes no sense
+- Additional asserts in type converter base classes - converting null makes no sense as input
   parameters are not nullable.
 ### Changed
 - FF-1429 - Updated FunFair.CodeAnalysis to 5.3.0.879
