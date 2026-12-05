@@ -5,9 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
+using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Loggers;
 using BenchmarkDotNet.Reports;
 using BenchmarkDotNet.Running;
+using BenchmarkDotNet.Toolchains.InProcess.Emit;
 using Xunit;
 
 namespace FunFair.Test.Common.Helpers;
@@ -20,24 +22,32 @@ internal static class BenchmarkingHelpers
 
     private static readonly TimeSpan DefaultBenchmarkBuildTimeout = TimeSpan.FromMinutes(10);
 
-    public static async ValueTask<(Summary summary, AccumulationLogger logger)> BenchmarkAsync<T>(
+    public static ValueTask<(Summary summary, AccumulationLogger logger)> BenchmarkAsync<T>(
         CancellationToken cancellationToken
     )
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromCanceled<(Summary summary, AccumulationLogger logger)>(cancellationToken);
+        }
+
         AccumulationLogger logger = new();
 
         ManualConfig config = ManualConfig
             .Create(DefaultConfig.Instance)
             .AddLogger(logger)
+            // In-process because BenchmarkDotNet 0.15.8 cannot build or validate net11.0 out of process; remove on BenchmarkDotNet 0.16+.
+            .AddJob(Job.Default.WithToolchain(InProcessEmitToolchain.Instance))
             .AddDiagnoser(new MemoryDiagnoser(new(displayGenColumns: false)))
             .WithOptions(ConfigOptions.StopOnFirstError)
             .WithBuildTimeout(GetBenchmarkBuildTimeout());
 
-        Summary summary = await BenchmarkRunner.RunAsync<T>(config: config, cancellationToken: cancellationToken);
+        // Synchronous because BenchmarkDotNet 0.15.8 has no RunAsync; switch back to RunAsync on BenchmarkDotNet 0.16+.
+        Summary summary = BenchmarkRunner.Run<T>(config: config);
 
         Assert.False(condition: summary.HasCriticalValidationErrors, logger.GetLog());
 
-        return (summary, logger);
+        return ValueTask.FromResult((summary, logger));
     }
 
     private static TimeSpan GetBenchmarkBuildTimeout()
