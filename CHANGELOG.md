@@ -10,17 +10,17 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ## [Unreleased]
 ### Security
 ### Added
-- IHttpClientFactory.MockCreateClientWithSequentialResponses test helpers to return a different canned response on each successive request (#447)
+- IHttpClientFactory.MockCreateClientWithSequentialResponses: a different response per request (#447)
 ### Fixed
-- LoggingTestBase now implements IDisposable so handlers, service provider and temp folders are cleaned up per test (#460)
-- TestAssemblyCodeGenerator: the incremental generator pipeline is now stateless, with no shared mutable state or per-node Compilation access, and NamespaceGeneration carries the assembly name (#464)
-- ModelBinderTestsBase.MockBindingContext now initialises ModelState, ActionContext, ValidationState and ModelMetadata so binders reporting model errors no longer throw NullReferenceException (#463)
-- SimpleDefaultModelBindingContext: EnterNestedScope no longer corrupts outer scope state (State is now a struct) (#462)
+- LoggingTestBase implements IDisposable so handlers, services and temp folders are cleaned up (#460)
+- TestAssemblyCodeGenerator: stateless pipeline; NamespaceGeneration carries the assembly name (#464)
+- ModelBinderTestsBase.MockBindingContext: no NullReferenceException on binder model errors (#463)
+- SimpleDefaultModelBindingContext.EnterNestedScope no longer corrupts outer scope state (#462)
 ### Changed
-- Test Common - JSON converter test bases now share cached JsonSerializerOptions per converter type and context instead of rebuilding them for every test instance, reducing test setup cost
+- Test Common - JSON converter test bases cache JsonSerializerOptions per converter type and context
 - Runtime - Retargeted all projects to net11.0 with runtime-async enabled
 - Dependencies - Updated BenchmarkDotNet to 0.16.0-preview.2
-- BREAKING: TestBase.Benchmark<T>() replaced by async BenchmarkAsync<T>(CancellationToken) returning ValueTask. Consumers must await BenchmarkAsync<T>() with a cancellation token instead of calling the synchronous Benchmark<T>().
+- BREAKING: TestBase.Benchmark<T>() replaced by BenchmarkAsync<T>(CancellationToken) as a ValueTask
 - SDK - Updated DotNet SDK to 11.0.100-rc.3.26522.148
 ### Deprecated
 ### Removed
@@ -32,19 +32,19 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.4.7] - 2026-10-27
 ### Added
-- FTS003 analyzer rule requires a base class's BuildDispatcherCases to list its own [DispatchedTest] methods and those of any builder-less intermediate base
-- FTS004 analyzer rule requires a base class's BuildDispatcherCases to compose its nearest builder-owning ancestor's builder; FTS003 and FTS004 run in any compilation that declares builders and references FunFair.Test.Source.Generator
-- FunFairTestDisableSourceGenerators MSBuild property opts out of the FunFair.Test.Source.Generator generators, made visible to the compiler by the generator package's build props
-- Shared case-name parser, so DispatcherCaseData.Case now throws ArgumentException for an action that makes no call
-- [DispatchedTest] attribute to mark shared base-class test methods that run through each leaf test class's [Theory] dispatcher instead of xunit discovery
+- FTS003: a base's BuildDispatcherCases must list its and builder-less bases' [DispatchedTest] tests
+- FTS004: a base's BuildDispatcherCases must compose its nearest builder-owning ancestor's builder
+- FunFairTestDisableSourceGenerators MSBuild property opts out of FunFair.Test.Source.Generator
+- Shared case-name parser; DispatcherCaseData.Case throws ArgumentException for an action with no call
+- [DispatchedTest] marks base-class tests run via each leaf's [Theory] dispatcher, not xunit discovery
 ### Fixed
 - Use forward-slash path separators in MSBuild files for cross-platform compatibility
 - Rename async test methods to end in Async in AotTestDispatcherAnalyzerTests
 - Use MockDateTimeSources.Past instead of DateTimeOffset.UtcNow in logging tests
 - Correct wrong logger category in LoggingFolderCleanupTestBaseTests.LoggingOutputs
-- Correct misleading test names, reversed/incorrect assertion messages in shared test base classes (renames may affect consumer test filters/quarantines)
-- Avoid unnecessary StringBuilder allocation in XUnitLoggerBase.Log on the common no-option, no-exception path, and pre-size the StringBuilder from the formatted message length on the remaining path
-- Shared base classes in FunFair.Test.Common now mark tests [DispatchedTest] instead of [Fact], so xunit.analyzers 2.2.0 xUnit1072 no longer fires on consuming Native AOT test classes and per-class suppressions are not needed
+- Correct misleading test names and assertion messages in shared test bases (may affect test filters)
+- XUnitLoggerBase.Log avoids StringBuilder allocation on the common path and pre-sizes it otherwise
+- Shared test bases use [DispatchedTest] instead of [Fact], so xUnit1072 no longer fires in AOT tests
 ### Changed
 - Dependencies - Updated Microsoft.Sbom.Targets to 4.1.13
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.35.0.4138
@@ -59,9 +59,9 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 - Dependencies - Updated Nullable.Extended.Analyzer to 1.17.0
 - Dependencies - Updated xunit.v3 to 4.0.2
 - SDK - Updated DotNet SDK to 10.0.403
-- FTS001 and FTS002 now detect affected bases by [DispatchedTest] rather than a hardcoded list, and walk through consumer-owned intermediate bases (BREAKING - such a leaf without a dispatcher now gets FTS001)
-- FTS002 now checks Case(...)-form, property/field and generated-code providers, and which ancestor builder a delegating provider composes; the rules abstain on shapes they cannot follow
-- BREAKING - inherited base-class tests are no longer discovered by reflection based (non-AOT) xunit discovery and run only through a dispatcher; FTS001 and FTS002 enforce that dispatcher only where FunFair.Test.Source.Generator is referenced
+- BREAKING - FTS001/FTS002 find bases by [DispatchedTest] and walk consumer-owned intermediate bases
+- FTS002 checks Case(...), property/field and generated providers; rules abstain on unknown shapes
+- BREAKING - inherited base-class tests run only through a dispatcher, not reflection xunit discovery
 
 ## [6.4.6] - 2026-09-10
 ### Changed
@@ -77,35 +77,35 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.4.4] - 2026-09-06
 ### Added
-- Added test coverage for previously-untested TestBase members: the struct overload of AssertReallyNotNull, FormatValue, the two- and three-interface GetSubstitute overloads, CreateCancellationTokenSource, FromOptionalResultAsync/NullResultAsync, and the base GetTypedLogger implementation
+- Test coverage for previously-untested TestBase members (AssertReallyNotNull, GetSubstitute, etc.)
 ### Fixed
-- Corrected inverted null-ordering semantics in ReferenceObjectHelpers.Compare and ComparableObjectTestBase's comparison operator tests: null now sorts as less than any value (matching Comparer<T>.Default/IComparable convention) instead of greater, consistent with the class's own CompareTo tests. BREAKING CHANGE: consumers whose comparison operators were written to satisfy the previous inverted assertions will need updating to the standard convention.
-- Use TimeProvider.System instead of DateTimeOffset.UtcNow/Now directly in XUnitLoggerBase, resolving an analyzer-suppression conflict (FFS0004/FFS0005 vs FFS0049).
-- Corrected a duplicated-word typo ("but not found found errors in") in ComplexValidatorTestBase assertion failure messages
+- BREAKING - ReferenceObjectHelpers.Compare and ComparableObjectTestBase now sort null before values
+- XUnitLoggerBase uses TimeProvider.System, resolving the FFS0004/FFS0005 vs FFS0049 conflict
+- Corrected duplicated-word typo ("found found") in ComplexValidatorTestBase assertion messages
 ### Changed
-- Simplified internal test-infrastructure code: removed duplicate service-dump logic in DependencyInjectionTestsBase, replaced hand-rolled model-name construction in ModelBinder with the framework's ModelNames.CreatePropertyModelName, extracted a shared argument-matcher helper in TestLoggerExtension, removed a no-op assertion from TestBase's constructor, removed a redundant comment in XUnitLoggerBase, made ExtendedAssert's IReadOnlyList<T> DeepEqual overload delegate to the generic overload, and removed a dead commented-out suppression from CompatibilitySuppressions.xml referencing a type that has since moved namespaces
+- Simplified internal test-infrastructure code, removing duplicate, dead and no-op logic
 - Dependencies - Updated Nullable.Extended.Analyzer to 1.16.6891
 - Dependencies - Updated Credfeto.Enumeration to 1.2.153.2254
 - Dependencies - Updated Meziantou.Analyzer to 3.0.217
 
 ## [6.4.3] - 2026-08-28
 ### Changed
-- Each affected FunFair.Test.Common base class (EquatableObjectTestBase, ComparableObjectTestBase, EquatableValueTestBase, ComparableValueTestBase, JsonConverterObjectTestBase, JsonConverterValueTestBase, ValidatorTestBase) now owns a single BuildDispatcherCases<TSelf>() method producing its AOT dispatcher case table once via a Case<TSelf>(t => t.Method()) helper (using CallerArgumentExpression to capture the method name at compile time, not reflection), instead of every leaf class hand-copying the full nameof/lambda table; leaf classes' BaseCaseData() collapses to a one-line delegation
+- FunFair.Test.Common base classes own a BuildDispatcherCases<TSelf>() AOT dispatcher case table
 
 ## [6.4.2] - 2026-08-27
 ### Added
-- Added unit test coverage for FunFair.Test.Source.Generator (TestAssemblyCodeGenerator and ProtectedMemberSuppressionGenerator), which previously had none. Internal test-only change - no public API or behaviour change for consumers.
-- Added FunFair.Test.Common.Mocks, a new class library holding the non-test support code (mocks, fakes, converters, test-data helpers) previously embedded inside FunFair.Test.Common.Tests. Internal restructuring only - no public API or behaviour change for consumers of the published packages.
-- AOT test dispatcher analyzer (FTS001/FTS002) enforcing discoverable inherited [Fact]/[Theory] methods on FunFair.Test.Common leaf test classes under xUnit v3 AOT test discovery
+- Unit test coverage for FunFair.Test.Source.Generator (internal test-only change)
+- Added FunFair.Test.Common.Mocks holding non-test support code moved out of FunFair.Test.Common.Tests
+- AOT test dispatcher analyzer (FTS001/FTS002) for inherited [Fact]/[Theory] tests under xUnit v3 AOT
 ### Changed
 - Dependencies - Updated CSharpIsNullAnalyzer to 0.2.19
 - Dependencies - Updated Roslynator.Analyzers to 5.0.0
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.33.0.1635
-- BREAKING: Renamed JsonConverterTestBase<TConverter, TObject> to JsonConverterObjectTestBase<TConverter, TObject> and JsonConverterStructTestBase<TConverter, TObject> to JsonConverterValueTestBase<TConverter, TObject>, matching the Object/Value naming convention already used by ComparableObjectTestBase/ComparableValueTestBase and EquatableObjectTestBase/EquatableValueTestBase. Consumers deriving from either base class need to update to the new type name on next upgrade.
+- BREAKING: JsonConverter(Struct)TestBase renamed to JsonConverterObjectTestBase/ValueTestBase
 - Dependencies - Updated Meziantou.Analyzer to 3.0.189
-- Adopted the org-owned Credfeto.SourceGeneration.Helpers package in FunFair.Test.Source.Generator, replacing the duplicated local CodeBuilder helper. Internal consolidation - no change to generated output; the shipped generator package now also carries Credfeto.SourceGeneration.Helpers.dll alongside the generator DLL.
+- FunFair.Test.Source.Generator uses Credfeto.SourceGeneration.Helpers instead of a local CodeBuilder
 ### Removed
-- Removed the dead GenerateEntryPoint code path from FunFair.Test.Source.Generator (existed only to work around xunit/xunit#3435, now fixed), and the now-unreachable CodeBuilder helpers/attribute-extraction machinery left behind once it was gone. Internal cleanup only - no public API or behaviour change for consumers.
+- Removed the dead GenerateEntryPoint path (xunit/xunit#3435 workaround) from the source generator
 
 ## [6.4.1] - 2026-08-20
 ### Changed
@@ -115,7 +115,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.4.0] - 2026-08-20
 ### Changed
-- Switched xunit.v3 test packages to their AOT variants (xunit.v3.aot.mtp-v2, xunit.v3.assert.aot, xunit.v3.extensibility.core.aot)
+- Switched xunit.v3 test packages to their AOT variants
 
 ## [6.3.9] - 2026-08-19
 ### Changed
@@ -130,12 +130,12 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.3.8] - 2026-08-12
 ### Fixed
-- Test.Common - Fixed XUnitLoggerProvider falling back to UseUtcTimestamp false instead of the intended Default (true) when no logger options are supplied
-- Test.Infrastructure - Fixed CA1873 code-scanning alert on ILogger test-verification helpers (Received/DidNotReceive)
+- Test.Common - XUnitLoggerProvider now defaults UseUtcTimestamp to true when no options are supplied
+- Test.Infrastructure - Fixed CA1873 alert on ILogger verification helpers (Received/DidNotReceive)
 ### Changed
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.11.2216
 - Target net10.0 exclusively, dropping net9.0 multi-targeting
-- Test.Common/Test.Infrastructure - Removed duplicated validator test-base logic, dead null-guards on non-nullable parameters, and stale comments
+- Test.Common/Test.Infrastructure - Removed duplicate validator logic, dead null-guards, old comments
 - Dependencies - Updated Roslynator.Analyzers to 4.16.0
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.32.0.713
 - Dependencies - Updated NSubstitute to 6.2.0
@@ -164,7 +164,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.3.4] - 2026-07-08
 ### Fixed
-- Fixed benchmark tests failing under slow/emulated CI runners by giving BenchmarkDotNet a configurable build timeout (default 10 minutes, overridable via FUNFAIR_TEST_BENCHMARK_BUILD_TIMEOUT_SECONDS) instead of its hardcoded 120 second default
+- Fixed benchmark timeouts on slow CI: FUNFAIR_TEST_BENCHMARK_BUILD_TIMEOUT_SECONDS (default 10 min)
 ### Changed
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.28.0.143324
 - Dependencies - Updated Microsoft.CodeAnalysis.Analyzers to 5.6.0
@@ -180,9 +180,9 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.3.2] - 2026-06-27
 ### Added
-- CapturingLogger<T> now exposes HasEntries and EntryCount properties for allocation-free log checks without copying the full Entries list
+- CapturingLogger<T> HasEntries and EntryCount properties for allocation-free log checks
 ### Changed
-- MockCreateClientWithResponse<T> overloads now share a single serialisation point, preventing accidental use of different JsonSerializerOptions across overloads
+- MockCreateClientWithResponse<T> overloads share one serialisation point for JsonSerializerOptions
 - CancellationTokenSourceExtensions consolidated into a single file
 - Dependencies - Updated Credfeto.Enumeration to 1.2.148.2012
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.2.2066
@@ -193,25 +193,25 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [6.3.1] - 2026-06-15
 ### Added
-- ConsoleCapture test helper in FunFair.Test.Infrastructure.Helpers to redirect Console.Out and Console.Error during tests
-- EnvironmentVariableScope test helper in FunFair.Test.Common.Helpers to temporarily set and restore environment variables in tests
+- ConsoleCapture helper in FunFair.Test.Infrastructure.Helpers redirects Console.Out/Error in tests
+- EnvironmentVariableScope helper in FunFair.Test.Common.Helpers sets/restores environment variables
 ### Changed
 - SDK - Updated DotNet SDK to 10.0.301
 
 ## [6.3.0] - 2026-06-03
 ### Added
-- Added CapturingLogger<T> and CapturedLogEntry to FunFair.Test.Common.Mocks for capturing log entries in tests (#425)
-- Source generator to automatically suppress ReSharper UnusedMember.Global on protected members of non-sealed test base classes (#421)
+- Added CapturingLogger<T> and CapturedLogEntry to FunFair.Test.Common.Mocks to capture logs (#425)
+- Source generator suppressing ReSharper UnusedMember.Global on protected members of test bases (#421)
 - Unit tests for protected members of IntegrationTestBase and LoggingTestBase
-- FunFair.Test.Infrastructure package containing framework-agnostic mock and helper infrastructure (MockBase, MockLogger, CapturingLogger, MockDateTimeSources, SimpleDefaultModelBindingContext, CancellationTokenSourceExtensions, TestServiceCollectionExtensions, HttpClientFactoryExtensions, LoggingExtensions, TestLoggerExtension, JsonOptions, ReferenceObjectHelpers)
+- FunFair.Test.Infrastructure package of framework-agnostic mock and helper infrastructure
 ### Fixed
-- TestBase.CancellationToken() now references instance to satisfy CC0091 analyzer, removing non-whitelisted suppression
+- TestBase.CancellationToken() references instance to satisfy CC0091, removing a suppression
 ### Changed
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.0.1978
 - Dependencies - Updated Meziantou.Analyzer to 3.0.88
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.26.0.140279
 - Dependencies - Updated Credfeto.Enumeration to 1.2.143.1876
-- FunFair.Test.Common now references FunFair.Test.Infrastructure; infrastructure types moved to FunFair.Test.Infrastructure.* namespaces
+- FunFair.Test.Common references FunFair.Test.Infrastructure; types moved to its namespaces
 
 ## [6.2.25] - 2026-05-14
 ### Changed
@@ -224,7 +224,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 - Dependencies - Updated Meziantou.Analyzer to 3.0.77
 - Dependencies - Updated GitHubActionsTestLogger to 3.0.4
 ### Removed
-- TimeSources, FrozenTimeSource, and AdvanceableTimeSource custom time abstractions replaced by FakeTimeProvider from Microsoft.Extensions.TimeProvider.Testing
+- Custom time sources replaced by FakeTimeProvider from Microsoft.Extensions.TimeProvider.Testing
 
 ## [6.2.23] - 2026-05-04
 ### Changed
@@ -235,7 +235,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 ## [6.2.22] - 2026-04-29
 ### Added
 - MockDateTimeSources - FakeTimeProvider-based time source factory for use in tests
-- SummaryExtensions - BenchmarkDotNet assertion helpers: AssertNoAllocations and AssertAllocationsAtMost
+- SummaryExtensions - BenchmarkDotNet assertion helpers AssertNoAllocations/AssertAllocationsAtMost
 ### Changed
 - Dependencies - Updated FunFair.CodeAnalysis to 7.1.40.1922
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.25.0.139117
@@ -1472,10 +1472,10 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [5.9.0] - 2022-02-07
 ### Added
-- Locking when running under TeamCity so that it doesn't write two messages at the same time and end up with a corrupt
+- Locking under TeamCity so it doesn't write two messages at the same time and end up with a corrupt
   message
 ### Changed
-- Dependency injection tests so that when getting a single service it explicitly checks that ONLY one is registered.
+- Dependency injection tests now check that ONLY one service is registered when getting a single one.
 - FF-1429 - Updated FunFair.CodeAnalysis to 5.8.0.1196
 
 ## [5.8.5] - 2022-02-07
@@ -1497,7 +1497,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 ## [5.8.2] - 2022-01-26
 ### Added
 - Special cases for TeamCity to reduce length of messages.
-- RequireServiceInCollectionFor and RequireServiceInCollectionForAsync in dependency injection test base class.
+- RequireServiceInCollectionFor and RequireServiceInCollectionForAsync in the DI test base class.
 ### Changed
 - FF-1429 - Updated NSubstitute to 4.3.0
 - FF-1429 - Updated Roslynator.Analyzers to 4.0.0
@@ -1505,7 +1505,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 ## [5.8.1] - 2022-01-17
 ### Changed
 - FF-1429 - Updated SonarAnalyzer.CSharp to 8.34.0.42011
-- Tightened up the checks for RegisteredService so that it will refuse proxy objects from castle (NSubstitute)
+- Tightened RegisteredService checks so it refuses castle (NSubstitute) proxy objects
 
 ## [5.8.0] - 2022-01-17
 ### Added
@@ -1548,7 +1548,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [5.6.0] - 2021-08-24
 ### Added
-- Additional asserts in base classes for type converters - as it makes no sense for them to convert null - as input
+- Additional asserts in type converter base classes - converting null input makes no sense
   parameters are not nullable.
 ### Changed
 - FF-1429 - Updated FunFair.CodeAnalysis to 5.3.0.879
@@ -1584,7 +1584,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [5.2.0] - 2021-03-19
 ### Added
-- Added GetLogger and GetSubstitute to TestBase so can call them in the same way as GetService etc in higher level objects
+- Added GetLogger and GetSubstitute to TestBase, callable like GetService in higher level objects
 ### Changed
 - FF-1429 - Updated FluentValidation.AspNetCore to 9.5.3
 - FF-1429 - Updated SonarAnalyzer.CSharp to 8.20.0.28934
@@ -1661,7 +1661,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [1.11.1] - 2020-08-17
 ### Changed
-- Converted TestHttpClient into HttpClientFactoryExtensionsTests so that we don't need to cover all the methods that needed to create a client with IDisposable suppressions
+- Converted TestHttpClient into HttpClientFactoryExtensionsTests to avoid IDisposable suppressions
 
 ## [1.11.0] - 2020-08-12
 ### Changed
@@ -1696,7 +1696,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [1.8.1] - 2020-07-08
 ### Added
-- FF-2601 - Can return an HttpClient containing a fake message handler which can be configured to respond as required
+- FF-2601 - Can return an HttpClient with a fake message handler configured to respond as required
 ### Changed
 - FF-1429 - Updated SonarAnalyzer.CSharp to 8.9.0.19135
 - FF-1429 - Updated FunFair.CodeAnalysis to 1.5.0.314
@@ -1732,7 +1732,7 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [1.5.1] - 2020-02-27
 ### Added
-- FF-821 - Support for ignoring unused variables in tests that are there to make the test work (e.g. when testing properties are accessed when using NSubstitute.
+- FF-821 - Support for ignoring unused variables needed to make tests work (e.g. with NSubstitute).
 
 ## [1.5.0] - 2020-02-24
 ### Changed
@@ -1758,12 +1758,12 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 
 ## [1.1.0] - 2019-12-02
 ### Changed
-- ValidatorTestBase to expose more validate methods and deprecate the Dump method, as that is embedded in all validates.
+- ValidatorTestBase exposes more validate methods; Dump deprecated as it is embedded in all validates.
 
 ## [1.0.1] - 2019-11-27
 ### Changed
 * Made ValidatorTestBase expose a Validate method rather than exposing the validator itself
-* Added a ServiceProvider method to IntegrationTest base to allow access to the registered service provider
+* Added a ServiceProvider method to IntegrationTest base to access the registered service provider
 * Simplified the LoggingTestBase class so that it no longer makes gratuitous use of reflection.
 
 ## [1.0.0] - 2019-11-22
