@@ -16,13 +16,13 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - TestAssemblyCodeGenerator: stateless pipeline; NamespaceGeneration carries the assembly name (#464)
 - ModelBinderTestsBase.MockBindingContext: no NullReferenceException on binder model errors (#463)
 - SimpleDefaultModelBindingContext.EnterNestedScope no longer corrupts outer scope state (#462)
-- TBD - to be finalized after review
+- Benchmarks run on BenchmarkDotNet 0.15.8 under net11.0, in-process (TestBase API unchanged)
 ### Changed
 - Test Common - JSON converter test bases cache JsonSerializerOptions per converter type and context
 - Runtime - Retargeted all projects to net11.0 with runtime-async enabled
-- Dependencies - Updated BenchmarkDotNet to 0.16.0-preview.2
 - BREAKING: TestBase.Benchmark<T>() replaced by BenchmarkAsync<T>(CancellationToken) as a ValueTask
 - SDK - Updated DotNet SDK to 11.0.100-rc.3.26522.148
+- Dependencies - Credfeto.Enumeration.Source.Generation updated to 1.2.171.2685
 ### Deprecated
 ### Removed
 ### Deployment Changes
