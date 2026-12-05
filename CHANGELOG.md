@@ -21,8 +21,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Test Common - JSON converter test bases cache JsonSerializerOptions per converter type and context
 - Runtime - Retargeted all projects to net11.0 with runtime-async enabled
 - BREAKING: TestBase.Benchmark<T>() replaced by BenchmarkAsync<T>(CancellationToken) as a ValueTask
-- SDK - Updated DotNet SDK to 11.0.100-rc.3.26522.148
 - Dependencies - Credfeto.Enumeration.Source.Generation updated to 1.2.171.2685
+- SDK - Updated DotNet SDK to 11.0.100
 ### Deprecated
 ### Removed
 ### Deployment Changes
