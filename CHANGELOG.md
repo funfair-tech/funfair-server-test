@@ -17,6 +17,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - ModelBinderTestsBase.MockBindingContext: no NullReferenceException on binder model errors (#463)
 - SimpleDefaultModelBindingContext.EnterNestedScope no longer corrupts outer scope state (#462)
 - Benchmarks run on BenchmarkDotNet 0.15.8 under net11.0, in-process (TestBase API unchanged)
+- Build - removed dead NU5100 suppression from FunFair.Test.Common (#570)
 ### Changed
 - Test Common - JSON converter test bases cache JsonSerializerOptions per converter type and context
 - Runtime - Retargeted all projects to net11.0 with runtime-async enabled
