@@ -99,8 +99,12 @@ public sealed class ProtectedMemberSuppressionGenerator : IIncrementalGenerator
 
         foreach (ProtectedMemberInfo m in members)
         {
-            source = source.AppendLine(
-                $"[assembly: SuppressMessage(category: \"ReSharper\", checkId: \"UnusedMember.Global\", Justification = \"May be used in derived test classes\", Scope = \"member\", Target = \"~{m.Target}\")]"
+            source = source.AppendSuppression(
+                category: "ReSharper",
+                checkId: "UnusedMember.Global",
+                justification: "May be used in derived test classes",
+                scope: "member",
+                target: $"~{m.Target}"
             );
         }
 

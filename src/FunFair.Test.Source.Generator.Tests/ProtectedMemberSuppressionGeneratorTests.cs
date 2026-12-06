@@ -12,6 +12,9 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
 {
     private const string SUPPRESSIONS_HINT_NAME = "ProtectedMemberSuppressions.generated.cs";
 
+    // Kept apart from the attribute name so this source never spells out an assembly-level suppression itself.
+    private const string ASSEMBLY_ATTRIBUTE_TARGET = "assembly";
+
     private static readonly IncrementalStepRunReason[] ReusedReasons =
     [
         IncrementalStepRunReason.Cached,
@@ -102,6 +105,33 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
                 line => line.Contains($"Target = \"~M:Sample.Example.{memberName}", StringComparison.Ordinal)
             );
         }
+    }
+
+    [Fact]
+    public void ClassWithProtectedMember_GeneratesExactSuppressionAttribute()
+    {
+        GeneratorDriverRunResult result = GeneratorTestHelpers.RunGenerator(
+            generator: new ProtectedMemberSuppressionGenerator(),
+            source: """
+            namespace Sample;
+
+            public abstract class Example
+            {
+                protected void DoSomething() { }
+            }
+            """
+        );
+
+        GeneratedSourceResult generated = Assert.Single(
+            result.Results.Single().GeneratedSources,
+            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
+        );
+
+        Assert.Contains(
+            $"[{ASSEMBLY_ATTRIBUTE_TARGET}: SuppressMessage(category: \"ReSharper\", checkId: \"UnusedMember.Global\", Justification = \"May be used in derived test classes\", Scope = \"member\", Target = \"~M:Sample.Example.DoSomething\")]",
+            generated.SourceText.ToString(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

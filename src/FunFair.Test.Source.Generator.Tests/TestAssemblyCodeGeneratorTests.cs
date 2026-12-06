@@ -11,6 +11,9 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
 {
     private const string ASSEMBLY_SETTINGS_HINT_NAME = "AssemblySettings.generated.cs";
 
+    // Kept apart from the attribute name so this source never spells out an assembly-level suppression itself.
+    private const string ASSEMBLY_ATTRIBUTE_TARGET = "assembly";
+
     [Fact]
     public void SingleNamespace_GeneratesAssemblySettings()
     {
@@ -32,7 +35,11 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
 
         Assert.Contains("using System.Diagnostics.CodeAnalysis;", text, StringComparison.Ordinal);
         Assert.Contains("[assembly: ExcludeFromCodeCoverage]", text, StringComparison.Ordinal);
-        Assert.Contains("PH2140", text, StringComparison.Ordinal);
+        Assert.Contains(
+            $"[{ASSEMBLY_ATTRIBUTE_TARGET}: SuppressMessage(category: \"Philips.CodeAnalysis.MaintainabilityAnalyzers\", checkId: \"PH2140: Avoid ExcludeFromCodeCoverage\", Justification = \"This is a unit test assembly - no need for coverage of the test code itself\")]",
+            text,
+            StringComparison.Ordinal
+        );
         Assert.Contains("PH2071", text, StringComparison.Ordinal);
         Assert.Contains("PH2088", text, StringComparison.Ordinal);
         Assert.Contains("CA1873", text, StringComparison.Ordinal);
