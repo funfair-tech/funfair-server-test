@@ -24,6 +24,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - BREAKING: TestBase.Benchmark<T>() replaced by BenchmarkAsync<T>(CancellationToken) as a ValueTask
 - Dependencies - Credfeto.Enumeration.Source.Generation updated to 1.2.171.2685
 - SDK - Updated DotNet SDK to 11.0.100
+- Source generator builds suppression attributes via CodeBuilder extensions; output unchanged
 ### Deprecated
 ### Removed
 ### Deployment Changes
