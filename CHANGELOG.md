@@ -18,12 +18,14 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - SimpleDefaultModelBindingContext.EnterNestedScope no longer corrupts outer scope state (#462)
 - Benchmarks run on BenchmarkDotNet 0.15.8 under net11.0, in-process (TestBase API unchanged)
 - Build - removed dead NU5100 suppression from FunFair.Test.Common (#570)
+- Source generator code no longer trips the buildcheck assembly suppression check
 ### Changed
 - Test Common - JSON converter test bases cache JsonSerializerOptions per converter type and context
 - Runtime - Retargeted all projects to net11.0 with runtime-async enabled
 - BREAKING: TestBase.Benchmark<T>() replaced by BenchmarkAsync<T>(CancellationToken) as a ValueTask
 - Dependencies - Credfeto.Enumeration.Source.Generation updated to 1.2.171.2685
-- SDK - Updated DotNet SDK to 11.0.100
+- SDK - Updated DotNet SDK to 11.0.101
+- Dependencies - Updated FunFair.CodeAnalysis to 7.2.32.2718 and Microsoft.CodeAnalysis to 5.12.0
 ### Deprecated
 ### Removed
 ### Deployment Changes
