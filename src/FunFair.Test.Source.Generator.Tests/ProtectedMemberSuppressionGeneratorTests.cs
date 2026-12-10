@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using FunFair.Test.Common;
 using Microsoft.CodeAnalysis;
@@ -12,57 +11,51 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
 {
     private const string SUPPRESSIONS_HINT_NAME = "ProtectedMemberSuppressions.generated.cs";
 
-    private static readonly IncrementalStepRunReason[] ReusedReasons =
-    [
-        IncrementalStepRunReason.Cached,
-        IncrementalStepRunReason.Unchanged,
-    ];
-
     [Theory]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public abstract class Example
-            {
-                protected void DoSomething() { }
-            }
-            """,
+        public abstract class Example
+        {
+            protected void DoSomething() { }
+        }
+        """,
         "DoSomething"
     )]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public abstract class Example
-            {
-                protected void FirstMethod() { }
+        public abstract class Example
+        {
+            protected void FirstMethod() { }
 
-                protected void SecondMethod() { }
-            }
-            """,
+            protected void SecondMethod() { }
+        }
+        """,
         "FirstMethod,SecondMethod"
     )]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public abstract class Example
-            {
-                protected internal void ProtectedInternalMethod() { }
-            }
-            """,
+        public abstract class Example
+        {
+            protected internal void ProtectedInternalMethod() { }
+        }
+        """,
         "ProtectedInternalMethod"
     )]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public abstract class Example
-            {
-                private protected void PrivateProtectedMethod() { }
-            }
-            """,
+        public abstract class Example
+        {
+            private protected void PrivateProtectedMethod() { }
+        }
+        """,
         "PrivateProtectedMethod"
     )]
     // CA1822: unlike the [Fact] methods in this suite, these [Theory] methods use only their parameters and
@@ -79,9 +72,8 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
             source: source
         );
 
-        GeneratedSourceResult generated = Assert.Single(
-            result.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
+        GeneratedSourceResult generated = Assert.Single(result.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
         );
 
         string text = generated.SourceText.ToString();
@@ -97,9 +89,8 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
 
         foreach (string memberName in expectedMemberNames)
         {
-            Assert.Contains(
-                suppressionLines,
-                line => line.Contains($"Target = \"~M:Sample.Example.{memberName}", StringComparison.Ordinal)
+            Assert.Contains(suppressionLines, line =>
+                line.Contains($"Target = \"~M:Sample.Example.{memberName}", StringComparison.Ordinal)
             );
         }
     }
@@ -119,9 +110,8 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
             """
         );
 
-        GeneratedSourceResult generated = Assert.Single(
-            result.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
+        GeneratedSourceResult generated = Assert.Single(result.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
         );
 
         string text = generated.SourceText.ToString();
@@ -134,25 +124,25 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
     [Theory]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public sealed class Example
-            {
-                protected void DoSomething() { }
-            }
-            """
+        public sealed class Example
+        {
+            protected void DoSomething() { }
+        }
+        """
     )]
     [InlineData(
         """
-            namespace Sample;
+        namespace Sample;
 
-            public abstract class Example
-            {
-                public void DoSomethingPublic() { }
+        public abstract class Example
+        {
+            public void DoSomethingPublic() { }
 
-                private void DoSomethingPrivate() { }
-            }
-            """
+            private void DoSomethingPrivate() { }
+        }
+        """
     )]
     // CA1822: see the comment on ClassWithProtectedMembers_GeneratesSuppressionForEach above.
     public static void NoEligibleProtectedMembers_GeneratesNothing(string source)
@@ -212,23 +202,13 @@ public sealed class ProtectedMemberSuppressionGeneratorTests : TestBase
             )
             .Results.Single();
 
-        AssertAllOutputsReused(result.TrackedSteps[ProtectedMemberSuppressionGenerator.CollectProtectedMembersStep]);
-        AssertAllOutputsReused(result.TrackedOutputSteps[WellKnownGeneratorOutputs.SourceOutput]);
-
-        Assert.Contains(
-            result.GeneratedSources,
-            source => StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
+        GeneratorTestHelpers.AssertAllOutputsReused(
+            result.TrackedSteps[ProtectedMemberSuppressionGenerator.CollectProtectedMembersStep]
         );
-    }
+        GeneratorTestHelpers.AssertAllOutputsReused(result.TrackedOutputSteps[WellKnownGeneratorOutputs.SourceOutput]);
 
-    private static void AssertAllOutputsReused(in ImmutableArray<IncrementalGeneratorRunStep> steps)
-    {
-        IncrementalStepRunReason[] reasons =
-        [
-            .. steps.SelectMany(step => step.Outputs).Select(output => output.Reason),
-        ];
-
-        Assert.NotEmpty(reasons);
-        Assert.All(reasons, reason => Assert.Contains(reason, ReusedReasons));
+        Assert.Contains(result.GeneratedSources, source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: SUPPRESSIONS_HINT_NAME)
+        );
     }
 }

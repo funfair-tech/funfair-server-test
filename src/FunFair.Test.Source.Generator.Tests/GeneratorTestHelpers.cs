@@ -14,6 +14,13 @@ namespace FunFair.Test.Source.Generator.Tests;
 
 internal static class GeneratorTestHelpers
 {
+    // Sort order: alphabetical, ascending, case-insensitive
+    private static readonly IncrementalStepRunReason[] ReusedReasons =
+    [
+        IncrementalStepRunReason.Cached,
+        IncrementalStepRunReason.Unchanged,
+    ];
+
     private static readonly Lazy<IReadOnlyList<MetadataReference>> References = new(BuildReferences);
 
     private static readonly Lazy<IReadOnlyList<MetadataReference>> ReferencesWithoutXunit = new(
@@ -103,7 +110,7 @@ internal static class GeneratorTestHelpers
         return RunGenerator(
             generator: generator,
             source: source,
-            optionsProvider: new TestAnalyzerConfigOptionsProvider(new TestAnalyzerConfigOptions(globalOptions))
+            optionsProvider: CreateOptionsProvider(globalOptions)
         );
     }
 
@@ -136,6 +143,64 @@ internal static class GeneratorTestHelpers
         );
 
         return GetRunResult(driver);
+    }
+
+    // Runs the same driver twice with step tracking, the second time after adding a source file and handing over a new
+    // options provider instance, as an IDE does on every edit, so a test can check what the second run reused.
+    public static (GeneratorDriverRunResult First, GeneratorDriverRunResult Second) RerunGeneratorWithNewOptions(
+        IIncrementalGenerator generator,
+        string source,
+        string addedSource,
+        IReadOnlyDictionary<string, string> globalOptions,
+        IReadOnlyDictionary<string, string> changedGlobalOptions
+    )
+    {
+        GeneratorDriver driver = CreateDriver(
+            generator: generator,
+            optionsProvider: CreateOptionsProvider(globalOptions),
+            driverOptions: new GeneratorDriverOptions(
+                disabledOutputs: IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true
+            )
+        );
+
+        Compilation compilation = CreateCompilation(source);
+
+        driver = driver.RunGenerators(compilation, cancellationToken: TestContext.Current.CancellationToken);
+
+        GeneratorDriverRunResult first = GetRunResult(driver);
+
+        driver = driver
+            .WithUpdatedAnalyzerConfigOptions(CreateOptionsProvider(changedGlobalOptions))
+            .RunGenerators(
+                compilation.AddSyntaxTrees(
+                    CSharpSyntaxTree.ParseText(
+                        text: addedSource,
+                        cancellationToken: TestContext.Current.CancellationToken
+                    )
+                ),
+                cancellationToken: TestContext.Current.CancellationToken
+            );
+
+        return (First: first, Second: GetRunResult(driver));
+    }
+
+    public static void AssertAllOutputsReused(in ImmutableArray<IncrementalGeneratorRunStep> steps)
+    {
+        IncrementalStepRunReason[] reasons =
+        [
+            .. steps.SelectMany(step => step.Outputs).Select(output => output.Reason),
+        ];
+
+        Assert.NotEmpty(reasons);
+        Assert.All(reasons, reason => Assert.Contains(reason, ReusedReasons));
+    }
+
+    private static TestAnalyzerConfigOptionsProvider CreateOptionsProvider(
+        IReadOnlyDictionary<string, string> globalOptions
+    )
+    {
+        return new(new TestAnalyzerConfigOptions(globalOptions));
     }
 
     // Runs the same driver over two separate compilations of one assembly, as an IDE or build server does when it keeps
