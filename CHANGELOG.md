@@ -32,6 +32,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated Nullable.Extended.Analyzer to 1.19.0
 - Dependencies - Updated Philips.CodeAnalysis.MaintainabilityAnalyzers to 2.2.0
 - Dependencies - Updated SonarAnalyzer.CSharp to 10.38.0.16364
+- Dependencies - Updated xunit.analyzers to 2.4.0
 ### Deprecated
 ### Removed
 ### Deployment Changes
