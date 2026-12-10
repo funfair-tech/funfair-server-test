@@ -127,8 +127,42 @@ public abstract class LoggingTestBase : TestBase, IDisposable
         return this._services.Value.LoggerFactory.CreateLogger<T>();
     }
 
-    private void ReportUnhandledException(object? sender, UnobservedTaskExceptionEventArgs args)
+    protected void ReportUnhandledException(object? sender, UnobservedTaskExceptionEventArgs args)
     {
-        this.Output.WriteLine("Unhandled Exception: " + args.Exception.Message);
+        string message = "Unhandled Exception: " + args.Exception.Message;
+
+        try
+        {
+            this.Output.WriteLine(message);
+        }
+        catch (Exception)
+        {
+            // Unobserved task exceptions are raised on the finaliser thread, usually after the test that owned
+            // this output has finished, so xunit v3 throws InvalidOperationException ("no currently active test").
+            // Letting that escape the finaliser thread would abort the whole test host.
+            WriteToStandardError(message);
+        }
+    }
+
+    [SuppressMessage(
+        category: "CodeCracker.CSharp",
+        checkId: "CC0004:Empty Catch Block",
+        Justification = "Last resort reporting on the finaliser thread must never throw"
+    )]
+    [SuppressMessage(
+        category: "Roslynator.Analyzers",
+        checkId: "RCS1075:Avoid empty catch clause that catches System.Exception",
+        Justification = "Last resort reporting on the finaliser thread must never throw"
+    )]
+    private static void WriteToStandardError(string message)
+    {
+        try
+        {
+            Console.Error.WriteLine(message);
+        }
+        catch (Exception)
+        {
+            // Last resort reporting must never throw on the finaliser thread either.
+        }
     }
 }

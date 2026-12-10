@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FunFair.Test.Common.Mocks;
 using FunFair.Test.Common.Mocks.Extensions;
 using FunFair.Test.Infrastructure.Mocks;
 using Microsoft.Extensions.Logging;
+using NSubstitute;
 using Xunit;
 using Xunit.Internal;
 
@@ -84,9 +86,31 @@ public sealed class LoggingTestBaseTests : LoggingTestBase
         probe.Dispose();
     }
 
+    [Fact]
+    public void ReportUnhandledExceptionDoesNotThrowWhenNoTestIsActive()
+    {
+        ITestOutputHelper output = GetSubstitute<ITestOutputHelper>();
+        output
+            .When(x => x.WriteLine(Arg.Any<string>()))
+            .Do(_ => throw new InvalidOperationException("There is no currently active test."));
+
+        using DisposeProbe probe = new(output);
+
+        probe.RaiseUnobservedTaskException(
+            new UnobservedTaskExceptionEventArgs(new AggregateException(new InvalidOperationException("Boom")))
+        );
+
+        output.Received(1).WriteLine(Arg.Any<string>());
+    }
+
     private sealed class DisposeProbe : LoggingTestBase
     {
         public DisposeProbe(ITestOutputHelper output)
             : base(output) { }
+
+        public void RaiseUnobservedTaskException(UnobservedTaskExceptionEventArgs args)
+        {
+            this.ReportUnhandledException(sender: null, args: args);
+        }
     }
 }
