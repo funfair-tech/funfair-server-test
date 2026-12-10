@@ -154,6 +154,11 @@ public abstract class LoggingTestBase : TestBase, IDisposable
         checkId: "RCS1075:Avoid empty catch clause that catches System.Exception",
         Justification = "Last resort reporting on the finaliser thread must never throw"
     )]
+    [SuppressMessage(
+        category: "FunFair.CodeAnalysis",
+        checkId: "FFS0041:Use ITestOutputHelper rather than System.Console in test projects",
+        Justification = "Fallback for when the test's ITestOutputHelper is no longer active on the finaliser thread"
+    )]
     private static void WriteToStandardError(string message)
     {
         try
