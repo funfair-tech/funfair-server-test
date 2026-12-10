@@ -10,6 +10,7 @@ namespace FunFair.Test.Source.Generator.Tests;
 public sealed class TestAssemblyCodeGeneratorTests : TestBase
 {
     private const string ASSEMBLY_SETTINGS_HINT_NAME = "AssemblySettings.generated.cs";
+    private const string OPT_OUT_PROPERTY = "build_property.FunFairTestDisableSourceGenerators";
 
     [Fact]
     public void SingleNamespace_GeneratesAssemblySettings()
@@ -23,9 +24,8 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
             """
         );
 
-        GeneratedSourceResult generated = Assert.Single(
-            result.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        GeneratedSourceResult generated = Assert.Single(result.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
         );
 
         string text = generated.SourceText.ToString();
@@ -62,9 +62,8 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
             """
         );
 
-        Assert.Single(
-            result.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        Assert.Single(result.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
         );
     }
 
@@ -89,13 +88,80 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
                 """
             );
 
-        Assert.Single(
-            first.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        Assert.Single(first.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
         );
-        Assert.Single(
-            second.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        Assert.Single(second.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        );
+    }
+
+    [Fact]
+    public void EditWithNewButEqualOptions_ReusesAssemblySettingsOutput()
+    {
+        (_, GeneratorDriverRunResult second) = RerunWithOptOutValues(firstValue: "false", secondValue: "false");
+
+        GeneratorRunResult result = second.Results.Single();
+
+        GeneratorTestHelpers.AssertAllOutputsReused(result.TrackedOutputSteps[WellKnownGeneratorOutputs.SourceOutput]);
+        AssertGeneratesAssemblySettings(result);
+    }
+
+    [Fact]
+    public void OptOutEnabledBetweenRuns_StopsGeneratingAssemblySettings()
+    {
+        (GeneratorDriverRunResult first, GeneratorDriverRunResult second) = RerunWithOptOutValues(
+            firstValue: "false",
+            secondValue: "true"
+        );
+
+        AssertGeneratesAssemblySettings(first.Results.Single());
+        Assert.Empty(second.Results.Single().GeneratedSources);
+    }
+
+    [Fact]
+    public void OptOutDisabledBetweenRuns_StartsGeneratingAssemblySettings()
+    {
+        (GeneratorDriverRunResult first, GeneratorDriverRunResult second) = RerunWithOptOutValues(
+            firstValue: "true",
+            secondValue: "false"
+        );
+
+        Assert.Empty(first.Results.Single().GeneratedSources);
+        AssertGeneratesAssemblySettings(second.Results.Single());
+    }
+
+    private static (GeneratorDriverRunResult First, GeneratorDriverRunResult Second) RerunWithOptOutValues(
+        string firstValue,
+        string secondValue
+    )
+    {
+        return GeneratorTestHelpers.RerunGeneratorWithNewOptions(
+            generator: new TestAssemblyCodeGenerator(),
+            source: """
+            namespace Sample;
+
+            public sealed class Example { }
+            """,
+            addedSource: """
+            namespace Sample;
+
+            public sealed class Other { }
+            """,
+            globalOptions: CreateOptOutOptions(firstValue),
+            changedGlobalOptions: CreateOptOutOptions(secondValue)
+        );
+    }
+
+    private static Dictionary<string, string> CreateOptOutOptions(string value)
+    {
+        return new(StringComparer.Ordinal) { [OPT_OUT_PROPERTY] = value };
+    }
+
+    private static void AssertGeneratesAssemblySettings(in GeneratorRunResult result)
+    {
+        Assert.Single(result.GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
         );
     }
 
@@ -156,9 +222,8 @@ public sealed class TestAssemblyCodeGeneratorTests : TestBase
             }
         );
 
-        Assert.Single(
-            result.Results.Single().GeneratedSources,
-            predicate: source => StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
+        Assert.Single(result.Results.Single().GeneratedSources, predicate: source =>
+            StringComparer.Ordinal.Equals(x: source.HintName, y: ASSEMBLY_SETTINGS_HINT_NAME)
         );
     }
 }
