@@ -1,12 +1,10 @@
 using System;
-using System.Diagnostics;
 using Credfeto.SourceGeneration.Helpers.Builders;
 using FunFair.Test.Source.Generator.Extensions;
 using FunFair.Test.Source.Generator.Helpers;
 using FunFair.Test.Source.Generator.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace FunFair.Test.Source.Generator;
 
@@ -22,12 +20,16 @@ public sealed class TestAssemblyCodeGenerator : IIncrementalGenerator
 
     // The generator instance outlives a single compilation in IDE and build-server hosts, so the pipeline must be
     // stateless: each stage yields value-equal data derived only from the current compilation, and generating once
-    // per assembly falls out of reducing every namespace declaration to a single flag.
-    private static IncrementalValueProvider<(
-        NamespaceError Left,
-        AnalyzerConfigOptionsProvider Right
-    )> ExtractNamespaces(in IncrementalGeneratorInitializationContext context)
+    // per assembly falls out of reducing every namespace declaration to a single flag. The options provider compares
+    // by reference and hosts hand over a new one for every edit, so only its opt-out flag may reach the output.
+    private static IncrementalValueProvider<NamespaceError> ExtractNamespaces(
+        in IncrementalGeneratorInitializationContext context
+    )
     {
+        IncrementalValueProvider<bool> sourceGeneratorsDisabled = context.AnalyzerConfigOptionsProvider.Select(
+            static (provider, _) => provider.AreSourceGeneratorsDisabled()
+        );
+
         IncrementalValueProvider<bool> hasNamespace = context
             .SyntaxProvider.CreateSyntaxProvider(
                 predicate: static (syntaxNode, _) =>
@@ -43,10 +45,13 @@ public sealed class TestAssemblyCodeGenerator : IIncrementalGenerator
 
         return assemblyName
             .Combine(hasNamespace)
+            .Combine(sourceGeneratorsDisabled)
             .Select(
-                static (item, _) => item.Right ? new NamespaceError(new NamespaceGeneration(item.Left)) : IgnoreResult
-            )
-            .Combine(context.AnalyzerConfigOptionsProvider);
+                static (item, _) =>
+                    item.Left.Right && !item.Right
+                        ? new NamespaceError(new NamespaceGeneration(item.Left.Left))
+                        : IgnoreResult
+            );
     }
 
     private static void ReportException(Location location, in SourceProductionContext context, Exception exception)
@@ -70,37 +75,26 @@ public sealed class TestAssemblyCodeGenerator : IIncrementalGenerator
 
     private static void GenerateVersionInformation(
         SourceProductionContext sourceProductionContext,
-        (NamespaceError Left, AnalyzerConfigOptionsProvider Right) item
+        NamespaceError namespaceError
     )
     {
-        if (item.Right.AreSourceGeneratorsDisabled())
+        if (namespaceError.ErrorInfo is not null)
         {
-            return;
-        }
-
-        if (item.Left.ErrorInfo is not null)
-        {
-            ErrorInfo ei = item.Left.ErrorInfo.Value;
+            ErrorInfo ei = namespaceError.ErrorInfo.Value;
             ReportException(location: ei.Location, context: sourceProductionContext, exception: ei.Exception);
 
             return;
         }
 
-        if (item.Left.NamespaceInfo is null)
+        if (namespaceError.NamespaceInfo is null)
         {
             return;
         }
 
-        GenerateAssemblySettings(
-            sourceProductionContext: sourceProductionContext,
-            analyzerConfigOptionsProvider: item.Right
-        );
+        GenerateAssemblySettings(sourceProductionContext);
     }
 
-    private static void GenerateAssemblySettings(
-        in SourceProductionContext sourceProductionContext,
-        AnalyzerConfigOptionsProvider analyzerConfigOptionsProvider
-    )
+    private static void GenerateAssemblySettings(in SourceProductionContext sourceProductionContext)
     {
         CodeBuilder source = new CodeBuilder()
             .AppendNamespaces("System.Diagnostics.CodeAnalysis")
@@ -133,22 +127,6 @@ public sealed class TestAssemblyCodeGenerator : IIncrementalGenerator
                 justification: "This is a unit test assembly - Although nice to have a fixed template, its not needed here"
             );
 
-        AppendOptions(options: analyzerConfigOptionsProvider.GlobalOptions, source: source, context: "Global");
-
         sourceProductionContext.AddSource(hintName: "AssemblySettings.generated.cs", sourceText: source.Text);
-    }
-
-    [Conditional("DEBUG")]
-    private static void AppendOptions(AnalyzerConfigOptions options, CodeBuilder source, string context)
-    {
-        foreach (string? thing in options.Keys)
-        {
-            if (!options.TryGetValue(key: thing, out string? value))
-            {
-                value = "????????";
-            }
-
-            source = source.AppendLine($"// {context}::{thing} = {value}");
-        }
     }
 }
