@@ -27,6 +27,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - SDK - Updated DotNet SDK to 11.0.101
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.32.2718 and Microsoft.CodeAnalysis to 5.12.0
 - Dependencies - Updated Credfeto.Enumeration to 1.2.173.2738
+- Dependencies - Updated Meziantou.Analyzer to 3.0.350
 ### Deprecated
 ### Removed
 ### Deployment Changes
