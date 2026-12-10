@@ -36,6 +36,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated xunit.runner.visualstudio to 4.0.2
 - Dependencies - Updated xunit.v3 to 4.0.4
 - Dependencies - Updated Microsoft.Extensions to 11.1.0
+- LoggingTestBase builds service provider and logger lazily instead of in the constructor
 ### Deprecated
 ### Removed
 ### Deployment Changes
