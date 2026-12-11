@@ -1,5 +1,6 @@
 #if !DEBUG
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,6 +51,11 @@ internal static class BenchmarkingHelpers
         return ValueTask.FromResult((summary, logger));
     }
 
+    [SuppressMessage(
+        category: "FunFair.CodeAnalysis",
+        checkId: "FFS0041:Use ITestOutputHelper rather than System.Console in test projects",
+        Justification = "Static helper with no ITestOutputHelper available"
+    )]
     private static TimeSpan GetBenchmarkBuildTimeout()
     {
         string? value = Environment.GetEnvironmentVariable(BENCHMARK_BUILD_TIMEOUT_SECONDS_ENVIRONMENT_VARIABLE);
