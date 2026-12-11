@@ -10,6 +10,18 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ## [Unreleased]
 ### Security
 ### Added
+### Fixed
+### Changed
+### Deprecated
+### Removed
+### Deployment Changes
+
+<!--
+Releases that have at least been deployed to staging, BUT NOT necessarily released to live.  Changes should be moved from [Unreleased] into here as they are merged into the appropriate release branch
+-->
+
+## [6.4.8] - 2026-12-11
+### Added
 - IHttpClientFactory.MockCreateClientWithSequentialResponses: a different response per request (#447)
 - DisposeCountingStream and SpyHttpContent test spies in FunFair.Test.Infrastructure (#479)
 ### Fixed
@@ -40,13 +52,6 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - LoggingTestBase builds service provider and logger lazily instead of in the constructor
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.33.2891
 - Dependencies - Updated Meziantou.Analyzer to 3.0.353
-### Deprecated
-### Removed
-### Deployment Changes
-
-<!--
-Releases that have at least been deployed to staging, BUT NOT necessarily released to live.  Changes should be moved from [Unreleased] into here as they are merged into the appropriate release branch
--->
 
 ## [6.4.7] - 2026-10-27
 ### Added
