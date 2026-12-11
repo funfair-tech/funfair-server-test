@@ -27,7 +27,6 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Credfeto.Enumeration.Source.Generation updated to 1.2.171.2685
 - SDK - Updated DotNet SDK to 11.0.101
 - Dependencies - Updated Credfeto.Enumeration to 1.2.173.2738
-- Dependencies - Updated Meziantou.Analyzer to 3.0.350
 - Dependencies - Updated Microsoft.VisualStudio.Threading.Analyzers to 18.13.4
 - Dependencies - Updated Nullable.Extended.Analyzer to 1.19.0
 - Dependencies - Updated Philips.CodeAnalysis.MaintainabilityAnalyzers to 2.2.0
@@ -38,6 +37,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated Microsoft.Extensions to 11.1.0
 - LoggingTestBase builds service provider and logger lazily instead of in the constructor
 - Dependencies - Updated FunFair.CodeAnalysis to 7.2.33.2891
+- Dependencies - Updated Meziantou.Analyzer to 3.0.353
 ### Deprecated
 ### Removed
 ### Deployment Changes
