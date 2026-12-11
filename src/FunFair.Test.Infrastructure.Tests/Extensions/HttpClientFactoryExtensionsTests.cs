@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
@@ -36,6 +36,65 @@ public sealed class HttpClientFactoryExtensionsTests : TestBase
         Assert.Equal(expected: HttpStatusCode.BadGateway, actual: responseMessage.StatusCode);
 
         string content = await responseMessage.Content.ReadAsStringAsync(cancellationToken: this.CancellationToken());
+        Assert.Equal(expected: expectedContent, actual: content);
+    }
+
+    [Fact]
+    public async Task ShouldHaveCorrectByteArrayContentAsync()
+    {
+        const string clientName = "TestExample";
+        byte[] expectedContent = [0x00, 0x01, 0xFE, 0xFF];
+
+        IHttpClientFactory httpClientFactory = GetSubstitute<IHttpClientFactory>();
+
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: HttpStatusCode.BadGateway,
+            responseContent: expectedContent
+        );
+
+        HttpClient client = httpClientFactory.CreateClient(clientName);
+
+        HttpResponseMessage responseMessage = await client.GetAsync(
+            new Uri(uriString: "/test", uriKind: UriKind.Relative),
+            this.CancellationToken()
+        );
+        Assert.Equal(expected: HttpStatusCode.BadGateway, actual: responseMessage.StatusCode);
+
+        byte[] content = await responseMessage.Content.ReadAsByteArrayAsync(
+            cancellationToken: this.CancellationToken()
+        );
+        Assert.Equal(expected: expectedContent, actual: content);
+    }
+
+    [Fact]
+    public async Task ShouldHaveCorrectByteArrayContentWithHeadersAsync()
+    {
+        const string clientName = "TestExample";
+        byte[] expectedContent = [0x00, 0x01, 0xFE, 0xFF];
+
+        IHttpClientFactory httpClientFactory = GetSubstitute<IHttpClientFactory>();
+
+        Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase) { ["X-Test"] = "value" };
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: HttpStatusCode.BadGateway,
+            responseContent: expectedContent,
+            headers: headers
+        );
+
+        HttpClient client = httpClientFactory.CreateClient(clientName);
+
+        HttpResponseMessage responseMessage = await client.GetAsync(
+            new Uri(uriString: "/test", uriKind: UriKind.Relative),
+            this.CancellationToken()
+        );
+        Assert.Equal(expected: HttpStatusCode.BadGateway, actual: responseMessage.StatusCode);
+        Assert.Equal(expected: "value", actual: Assert.Single(responseMessage.Headers.GetValues("X-Test")));
+
+        byte[] content = await responseMessage.Content.ReadAsByteArrayAsync(
+            cancellationToken: this.CancellationToken()
+        );
         Assert.Equal(expected: expectedContent, actual: content);
     }
 
