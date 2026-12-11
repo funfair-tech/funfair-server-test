@@ -11,6 +11,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ### Security
 ### Added
 - IHttpClientFactory.MockCreateClientWithSequentialResponses: a different response per request (#447)
+- DisposeCountingStream and SpyHttpContent test spies in FunFair.Test.Infrastructure (#479)
 ### Fixed
 - LoggingTestBase implements IDisposable so handlers, services and temp folders are cleaned up (#460)
 - TestAssemblyCodeGenerator: stateless pipeline; NamespaceGeneration carries the assembly name (#464)
