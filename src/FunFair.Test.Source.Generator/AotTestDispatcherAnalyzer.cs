@@ -1531,9 +1531,11 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         public bool IsAncestorOf(INamedTypeSymbol ancestor, INamedTypeSymbol type)
         {
+            INamedTypeSymbol ancestorDefinition = ancestor.OriginalDefinition;
+
             return this.BaseChain(type)
                 .Any(baseType =>
-                    SymbolEqualityComparer.Default.Equals(baseType.OriginalDefinition, ancestor.OriginalDefinition)
+                    SymbolEqualityComparer.Default.Equals(baseType.OriginalDefinition, ancestorDefinition)
                 );
         }
 
