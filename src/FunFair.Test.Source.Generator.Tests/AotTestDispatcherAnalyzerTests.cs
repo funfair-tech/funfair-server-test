@@ -747,6 +747,21 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
     }
 
     [Fact]
+    public async Task DispatcherWithFieldProviderAndStaticConstructorNotNamingIt_ReportsMissingCaseAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: BuildDataMemberProviderSource(
+                "public static readonly TheoryData<string, Action<Leaf>> Cases = new() { { nameof(FactOne), t => t.FactOne() } };"
+                    + "private static readonly int Count = 1;"
+                    + "static Leaf() { _ = nameof(FactTwo); }"
+            )
+        );
+
+        AssertMissingDispatcherCases(diagnostics: diagnostics, expectedTestNames: ["FactTwo"]);
+    }
+
+    [Fact]
     public async Task DispatcherWithPropertyProviderUsingConstantCaseNamesMissingCase_ReportsMissingCaseAsync()
     {
         // No nameof(...) anywhere, so the missing case is only found if each { name, action } element's name is read.
@@ -755,6 +770,19 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
             source: BuildDataMemberProviderSource(
                 "private const string FACT_ONE = \"FactOne\";"
                     + "public static TheoryData<string, Action<Leaf>> Cases => new() { { FACT_ONE, t => t.FactOne() } };"
+            )
+        );
+
+        AssertMissingDispatcherCases(diagnostics: diagnostics, expectedTestNames: ["FactTwo"]);
+    }
+
+    [Fact]
+    public async Task DispatcherWithProviderNamingMissingCaseOnlyInsideAction_ReportsMissingCaseAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: BuildDataMemberProviderSource(
+                "public static TheoryData<string, Action<Leaf>> Cases => new() { { nameof(FactOne), t => { _ = nameof(FactTwo); t.FactOne(); } } };"
             )
         );
 
@@ -794,6 +822,19 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
         "public static TheoryData<string, Action<Leaf>> Cases = new() { { nameof(FactOne), t => t.FactOne() } };"
     )]
     [InlineData("public static readonly TheoryData<string, Action<Leaf>> Cases;")]
+    [InlineData(
+        "public static readonly TheoryData<string, Action<Leaf>> Cases = new() { { nameof(FactOne), t => t.FactOne() } };"
+            + "static Leaf() { Cases.Add(nameof(FactTwo), t => t.FactTwo()); }"
+    )]
+    [InlineData(
+        "public static TheoryData<string, Action<Leaf>> Cases { get; } = new() { { nameof(FactOne), t => t.FactOne() } };"
+            + "static Leaf() { Cases.Add(nameof(FactTwo), t => t.FactTwo()); }"
+    )]
+    [InlineData(
+        "public static readonly TheoryData<string, Action<Leaf>> Cases = new() { { nameof(FactOne), t => t.FactOne() } };"
+            + "private static readonly bool Added = AddFactTwo(Cases);"
+            + "private static bool AddFactTwo(TheoryData<string, Action<Leaf>> cases) { cases.Add(nameof(FactTwo), t => t.FactTwo()); return true; }"
+    )]
     [InlineData("public TheoryData<string, Action<Leaf>> Cases => new() { { nameof(FactOne), t => t.FactOne() } };")]
     [InlineData(
         "public readonly TheoryData<string, Action<Leaf>> Cases = new() { { nameof(FactOne), t => t.FactOne() } };"
@@ -1072,6 +1113,62 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
     }
 
     [Fact]
+    public async Task LeavesSharingDeepBaseChain_ReportOnlyTheIncompleteLeafsMissingCaseAsync()
+    {
+        // Both leaves share the hierarchy's cached chain, builder and [DispatchedTest] names, so the complete leaf's
+        // local case must not leak into, nor the incomplete leaf's gap out of, the other's check.
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: TWO_LEVEL_BUILDER_CHAIN_SOURCE
+                + """
+                namespace Sample
+                {
+                    using System;
+                    using Xunit;
+                    using static FunFair.Test.Common.DispatcherCaseData;
+
+                    public abstract class MyBase<T> : FunFair.Test.Common.EquatableObjectTestBase<T>
+                    {
+                        [FunFair.Test.Common.DispatchedTest]
+                        public void Extra() { }
+                    }
+
+                    public abstract class MyDeeperBase<T> : MyBase<T>
+                    {
+                    }
+
+                    public abstract class MyDeepestBase<T> : MyDeeperBase<T>
+                    {
+                    }
+
+                    public sealed class CompleteLeaf : MyDeepestBase<string>
+                    {
+                        public static (string Name, Action<CompleteLeaf> Action)[] Cases() =>
+                            [.. BuildDispatcherCases<CompleteLeaf>(), Case<CompleteLeaf>(t => t.Extra())];
+
+                        [Theory]
+                        [MemberData(nameof(Cases))]
+                        public void CommonTests(string name, Action<CompleteLeaf> action) { }
+                    }
+
+                    public sealed class IncompleteLeaf : MyDeepestBase<int>
+                    {
+                        public static TheoryData<string, Action<IncompleteLeaf>> Cases() =>
+                            BuildDispatcherCases<IncompleteLeaf>().ToTheoryData();
+
+                        [Theory]
+                        [MemberData(nameof(Cases))]
+                        public void CommonTests(string name, Action<IncompleteLeaf> action) { }
+                    }
+                }
+                """
+        );
+
+        AssertMissingDispatcherCases(diagnostics: diagnostics, expectedTestNames: ["Extra"]);
+        Assert.Contains("IncompleteLeaf", diagnostics[0].GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task DispatcherWithProviderDelegatingToUnrelatedTypesBuilder_AbstainsFromCompletenessCheckAsync()
     {
         ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
@@ -1149,9 +1246,8 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
 
         foreach (string testName in expectedTestNames)
         {
-            Assert.Contains(
-                diagnostics,
-                diagnostic => diagnostic.GetMessage().Contains($"'{testName}'", StringComparison.Ordinal)
+            Assert.Contains(diagnostics, diagnostic =>
+                diagnostic.GetMessage().Contains($"'{testName}'", StringComparison.Ordinal)
             );
         }
     }
@@ -1769,6 +1865,56 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
     }
 
     [Fact]
+    public async Task DerivedBuilderSpreadingParentsNonBuilderOverload_ReportsMissingParentSpreadAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: """
+            namespace FunFair.Test.Common
+            {
+                using System;
+                using static FunFair.Test.Common.DispatcherCaseData;
+
+                public abstract class EquatableObjectTestBase<T>
+                {
+                    [FunFair.Test.Common.DispatchedTest]
+                    public void FactOne() { }
+
+                    public static (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>()
+                        where TSelf : EquatableObjectTestBase<T>
+                    {
+                        return [Case<TSelf>(t => t.FactOne())];
+                    }
+
+                    public static (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>(int skip)
+                        where TSelf : EquatableObjectTestBase<T>
+                    {
+                        return [];
+                    }
+                }
+
+                public abstract class ComparableObjectTestBase<T> : EquatableObjectTestBase<T>
+                {
+                    [FunFair.Test.Common.DispatchedTest]
+                    public void FactTwo() { }
+
+                    public static new (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>()
+                        where TSelf : ComparableObjectTestBase<T>
+                    {
+                        return [.. EquatableObjectTestBase<T>.BuildDispatcherCases<TSelf>(skip: 1), Case<TSelf>(t => t.FactTwo())];
+                    }
+                }
+            }
+            """
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS004", actual: diagnostic.Id);
+        Assert.Contains("'ComparableObjectTestBase.", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("'EquatableObjectTestBase.", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task DerivedBuilderSpreadingItself_ReportsMissingParentSpreadAsync()
     {
         ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
@@ -2249,7 +2395,7 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
     }
 
     [Fact]
-    public async Task BaseBuilderCaseFromUnrelatedType_ReportsIncompleteBuilderAsync()
+    public async Task BaseBuilderCaseFromUnrelatedType_AbstainsFromCompletenessCheckAsync()
     {
         ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
             analyzer: new AotTestDispatcherAnalyzer(),
@@ -2282,9 +2428,7 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
             """
         );
 
-        Diagnostic diagnostic = Assert.Single(diagnostics);
-        Assert.Equal(expected: "FTS003", actual: diagnostic.Id);
-        Assert.Contains("'FactTwo'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Empty(diagnostics);
     }
 
     [Fact]
@@ -2593,14 +2737,14 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
     }
 
     [Fact]
-    public async Task BaseBuilderDynamicInvocation_IsNotTreatedAsCaseAsync()
+    public async Task BaseBuilderDynamicInvocation_AbstainsFromCompletenessCheckAsync()
     {
         ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
             analyzer: new AotTestDispatcherAnalyzer(),
             source: BuildBaseBuilderSource(members: "", cases: "Case<TSelf>(t => t.FactOne()), ((dynamic)null).Case()")
         );
 
-        AssertSingleIncompleteBuilderFor(diagnostics: diagnostics, testName: "FactTwo");
+        Assert.Empty(diagnostics);
     }
 
     [Fact]
@@ -3136,6 +3280,71 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
         Assert.Equal(expected: "FTS002", actual: diagnostic.Id);
         Assert.Contains("FactTwo", diagnostic.GetMessage(), StringComparison.Ordinal);
         Assert.Equal(expected: USER_LEAF_PATH, actual: diagnostic.Location.SourceTree?.FilePath);
+    }
+
+    [Fact]
+    public async Task PartialLeafWithGeneratedFileNamePartFirst_ReportsMissingDispatcherOnUserPartAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            sources:
+            [
+                (Path: "Leaf.g.cs", Source: BuildPartialLeafWithoutDispatcherSource(header: string.Empty)),
+                (Path: USER_LEAF_PATH, Source: BuildPartialLeafUserPartSource()),
+            ]
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS001", actual: diagnostic.Id);
+        Assert.Equal(expected: USER_LEAF_PATH, actual: diagnostic.Location.SourceTree?.FilePath);
+    }
+
+    [Fact]
+    public async Task PartialLeafWithAutoGeneratedHeaderPartFirst_ReportsMissingDispatcherOnUserPartAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            sources:
+            [
+                (Path: "Leaf.Base.cs", Source: BuildPartialLeafWithoutDispatcherSource(header: AUTO_GENERATED_HEADER)),
+                (Path: USER_LEAF_PATH, Source: BuildPartialLeafUserPartSource()),
+            ]
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS001", actual: diagnostic.Id);
+        Assert.Equal(expected: USER_LEAF_PATH, actual: diagnostic.Location.SourceTree?.FilePath);
+    }
+
+    private static string BuildPartialLeafWithoutDispatcherSource(string header)
+    {
+        return header
+            + """
+                namespace Sample
+                {
+                    public abstract class CustomTestBase
+                    {
+                        [FunFair.Test.Common.DispatchedTest]
+                        public void FactOne() { }
+                    }
+
+                    public sealed partial class Leaf : CustomTestBase
+                    {
+                    }
+                }
+                """;
+    }
+
+    private static string BuildPartialLeafUserPartSource()
+    {
+        return """
+            namespace Sample
+            {
+                public sealed partial class Leaf
+                {
+                }
+            }
+            """;
     }
 
     [Fact]
