@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using FunFair.Test.Infrastructure.Extensions;
@@ -74,8 +74,11 @@ public abstract class DependencyInjectionTestsBase : IntegrationTestBase
     private TInterface RequireServiceCommon<TInterface>()
         where TInterface : class
     {
-        TInterface service = this.GetService<TInterface>();
-        Assert.NotNull(service);
+        IReadOnlyList<TInterface> services = this.GetServices<TInterface>();
+
+        this.DumpServices(services);
+
+        TInterface service = Assert.Single(services);
 
         string fullName = service.GetType().FullName ?? string.Empty;
         this.Output.WriteLine($"Type Name: {typeof(TInterface).FullName}");
@@ -86,11 +89,7 @@ public abstract class DependencyInjectionTestsBase : IntegrationTestBase
             $"{typeof(TInterface).FullName} must not be a proxy object - found: {fullName}"
         );
 
-        IReadOnlyList<TInterface> services = this.GetServices<TInterface>();
-
-        this.DumpServices(services);
-
-        return Assert.Single(services);
+        return service;
     }
 
     private IReadOnlyList<TInterface> GetServices<TInterface>()
