@@ -56,11 +56,84 @@ public static class HttpClientFactoryExtensions
     {
         HttpClient client = CreateFakeClient(
             httpStatusCode: httpStatusCode,
-            responseMessage: responseMessage,
+            contentFactory: () => new StringContent(responseMessage),
             headers: headers
         );
 
         _ = httpClientFactory.CreateClient(clientName).Returns(client);
+    }
+
+    public static void MockCreateClientWithResponse(
+        this IHttpClientFactory httpClientFactory,
+        string clientName,
+        HttpStatusCode httpStatusCode,
+        byte[] responseContent
+    )
+    {
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: httpStatusCode,
+            responseContent: responseContent,
+            headers: NoHeaders
+        );
+    }
+
+    public static void MockCreateClientWithResponse(
+        this IHttpClientFactory httpClientFactory,
+        string clientName,
+        HttpStatusCode httpStatusCode,
+        in ReadOnlyMemory<byte> responseContent
+    )
+    {
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: httpStatusCode,
+            responseContent: responseContent,
+            headers: NoHeaders
+        );
+    }
+
+    [SuppressMessage(
+        category: "Microsoft.Reliability",
+        checkId: "CA2000:Dispose objects before losing scope",
+        Justification = "For unit tests caller to dispose"
+    )]
+    [SuppressMessage(
+        category: "codecracker.CSharp",
+        checkId: "CC0022:Dispose objects before losing scope",
+        Justification = "For unit tests caller to dispose"
+    )]
+    public static void MockCreateClientWithResponse(
+        this IHttpClientFactory httpClientFactory,
+        string clientName,
+        HttpStatusCode httpStatusCode,
+        ReadOnlyMemory<byte> responseContent,
+        IReadOnlyDictionary<string, string> headers
+    )
+    {
+        HttpClient client = CreateFakeClient(
+            httpStatusCode: httpStatusCode,
+            contentFactory: () => new ReadOnlyMemoryContent(responseContent),
+            headers: headers
+        );
+
+        _ = httpClientFactory.CreateClient(clientName).Returns(client);
+    }
+
+    public static void MockCreateClientWithResponse(
+        this IHttpClientFactory httpClientFactory,
+        string clientName,
+        HttpStatusCode httpStatusCode,
+        byte[] responseContent,
+        IReadOnlyDictionary<string, string> headers
+    )
+    {
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: httpStatusCode,
+            responseContent: new ReadOnlyMemory<byte>(responseContent),
+            headers: headers
+        );
     }
 
     [SuppressMessage(
@@ -75,12 +148,12 @@ public static class HttpClientFactoryExtensions
     )]
     private static HttpClient CreateFakeClient(
         HttpStatusCode httpStatusCode,
-        string responseMessage,
+        Func<HttpContent> contentFactory,
         IReadOnlyDictionary<string, string> headers
     )
     {
         return new(
-            new FakeHttpMessageHandler(statusCode: httpStatusCode, responseMessage: responseMessage, headers: headers)
+            new FakeHttpMessageHandler(statusCode: httpStatusCode, contentFactory: contentFactory, headers: headers)
         )
         {
             BaseAddress = LocalHostUri,
@@ -318,21 +391,21 @@ public static class HttpClientFactoryExtensions
         }
     }
 
-    [DebuggerDisplay("HTTP: {_statusCode}: {_responseMessage}")]
+    [DebuggerDisplay("HTTP: {_statusCode}")]
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly IReadOnlyDictionary<string, string> _headers;
-        private readonly string _responseMessage;
+        private readonly Func<HttpContent> _contentFactory;
         private readonly HttpStatusCode _statusCode;
 
         public FakeHttpMessageHandler(
             HttpStatusCode statusCode,
-            string responseMessage,
+            Func<HttpContent> contentFactory,
             IReadOnlyDictionary<string, string> headers
         )
         {
             this._statusCode = statusCode;
-            this._responseMessage = responseMessage;
+            this._contentFactory = contentFactory;
             this._headers = headers;
         }
 
@@ -346,10 +419,7 @@ public static class HttpClientFactoryExtensions
 
         private HttpResponseMessage CreateHttpResponseMessage()
         {
-            HttpResponseMessage httpResponseMessage = new(this._statusCode)
-            {
-                Content = new StringContent(this._responseMessage),
-            };
+            HttpResponseMessage httpResponseMessage = new(this._statusCode) { Content = this._contentFactory() };
 
             foreach ((string key, string value) in this._headers)
             {

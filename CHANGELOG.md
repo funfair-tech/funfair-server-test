@@ -10,6 +10,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ## [Unreleased]
 ### Security
 ### Added
+- byte[] response payload overloads for HttpClientFactoryExtensions.MockCreateClientWithResponse
 ### Fixed
 ### Changed
 - Dependencies - Updated Meziantou.Analyzer to 3.0.354
