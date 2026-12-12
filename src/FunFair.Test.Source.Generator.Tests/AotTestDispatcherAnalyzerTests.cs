@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
@@ -1190,6 +1191,94 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
                     {
                         public static TheoryData<string, Action<Leaf>> Cases() =>
                             UnrelatedCases.BuildDispatcherCases<Leaf>().ToTheoryData();
+
+                        [Theory]
+                        [MemberData(nameof(Cases))]
+                        public void CommonTests(string name, Action<Leaf> action) { }
+                    }
+                }
+                """
+        );
+
+        Assert.Empty(diagnostics);
+    }
+
+    // A method named nameof takes over the keyword, so its argument can be an expression that names nothing.
+    [Fact]
+    public async Task ProviderCallingMethodNamedNameofWithUnnamedArgument_StillReportsMissingCaseAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: """
+            namespace FunFair.Test.Common
+            {
+                public abstract class EquatableObjectTestBase<T>
+                {
+                    [FunFair.Test.Common.DispatchedTest]
+                    public void FactOne() { }
+
+                    [FunFair.Test.Common.DispatchedTest]
+                    public void FactTwo() { }
+                }
+            }
+
+            namespace Sample
+            {
+                using System;
+                using Xunit;
+                using static FunFair.Test.Common.DispatcherCaseData;
+
+                public sealed class Leaf : FunFair.Test.Common.EquatableObjectTestBase<string>
+                {
+                    private static int nameof(int value) => value;
+
+                    public static TheoryData<string, Action<Leaf>> Cases()
+                    {
+                        _ = nameof(2);
+
+                        return new (string Name, Action<Leaf> Action)[] { Case<Leaf>(t => t.FactOne()) }.ToTheoryData();
+                    }
+
+                    [Theory]
+                    [MemberData("Cases")]
+                    public void CommonTests(string name, Action<Leaf> action) { }
+                }
+            }
+            """
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS002", actual: diagnostic.Id);
+        Assert.Contains("FactTwo", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DispatcherWithProviderDelegatingToUnrelatedTypesCaseBuilder_AbstainsFromCompletenessCheckAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            source: TWO_LEVEL_BUILDER_CHAIN_SOURCE
+                + """
+                namespace Sample
+                {
+                    using System;
+                    using Xunit;
+                    using static FunFair.Test.Common.DispatcherCaseData;
+
+                    public abstract class UnrelatedTestBase
+                    {
+                        public static (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>()
+                            where TSelf : UnrelatedTestBase => [];
+                    }
+
+                    public sealed class UnrelatedLeaf : UnrelatedTestBase
+                    {
+                    }
+
+                    public sealed class Leaf : FunFair.Test.Common.ComparableObjectTestBase<string>
+                    {
+                        public static TheoryData<string, Action<UnrelatedLeaf>> Cases() =>
+                            UnrelatedTestBase.BuildDispatcherCases<UnrelatedLeaf>().ToTheoryData();
 
                         [Theory]
                         [MemberData(nameof(Cases))]
@@ -3314,6 +3403,46 @@ public sealed class AotTestDispatcherAnalyzerTests : TestBase
         Diagnostic diagnostic = Assert.Single(diagnostics);
         Assert.Equal(expected: "FTS001", actual: diagnostic.Id);
         Assert.Equal(expected: USER_LEAF_PATH, actual: diagnostic.Location.SourceTree?.FilePath);
+    }
+
+    [Fact]
+    public async Task PartialLeafWithTemporaryGeneratedFilePartFirst_ReportsMissingDispatcherOnUserPartAsync()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            sources:
+            [
+                (
+                    Path: "TemporaryGeneratedFile_Leaf.cs",
+                    Source: BuildPartialLeafWithoutDispatcherSource(header: string.Empty)
+                ),
+                (Path: USER_LEAF_PATH, Source: BuildPartialLeafUserPartSource()),
+            ]
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS001", actual: diagnostic.Id);
+        Assert.Equal(expected: USER_LEAF_PATH, actual: diagnostic.Location.SourceTree?.FilePath);
+    }
+
+    [Fact]
+    public async Task PartialLeafWithGeneratedFileNamePartFirstMarkedNotGenerated_ReportsMissingDispatcherOnFirstPartAsync()
+    {
+        const string generatedNamedPath = "Leaf.g.cs";
+
+        ImmutableArray<Diagnostic> diagnostics = await GeneratorTestHelpers.RunAnalyzerAsync(
+            analyzer: new AotTestDispatcherAnalyzer(),
+            sources:
+            [
+                (Path: generatedNamedPath, Source: BuildPartialLeafWithoutDispatcherSource(header: string.Empty)),
+                (Path: USER_LEAF_PATH, Source: BuildPartialLeafUserPartSource()),
+            ],
+            treeOptions: new Dictionary<string, string>(StringComparer.Ordinal) { ["generated_code"] = "false" }
+        );
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(expected: "FTS001", actual: diagnostic.Id);
+        Assert.Equal(expected: generatedNamedPath, actual: diagnostic.Location.SourceTree?.FilePath);
     }
 
     private static string BuildPartialLeafWithoutDispatcherSource(string header)
