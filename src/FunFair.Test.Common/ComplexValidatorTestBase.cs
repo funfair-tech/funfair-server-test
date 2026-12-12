@@ -68,18 +68,30 @@ public abstract class ComplexValidatorTestBase<
 
     protected static void AssertOnlyNamedPropertyHasErrors(ValidationResult result, string erroringProperty)
     {
-        Assert.True(
-            result.Errors.TrueForAll(e => StringComparer.Ordinal.Equals(x: e.PropertyName, y: erroringProperty)),
-            $"Should only have had errors in {erroringProperty}, but found errors in {string.Join(separator: ',', result.Errors.Select(selector: e => e.PropertyName).Distinct(StringComparer.Ordinal))}"
+        bool onlyNamedPropertyHasErrors = result.Errors.TrueForAll(e =>
+            StringComparer.Ordinal.Equals(x: e.PropertyName, y: erroringProperty)
         );
+
+        if (!onlyNamedPropertyHasErrors)
+        {
+            Assert.Fail(
+                $"Should only have had errors in {erroringProperty}, but found errors in {string.Join(separator: ',', result.Errors.Select(selector: e => e.PropertyName).Distinct(StringComparer.Ordinal))}"
+            );
+        }
     }
 
     protected static void AssertNamedPropertyHasErrors(ValidationResult result, string erroringProperty)
     {
-        Assert.True(
-            result.Errors.Exists(e => StringComparer.Ordinal.Equals(x: e.PropertyName, y: erroringProperty)),
-            $"Should have had errors in {erroringProperty}, but found errors in {DumpPropertiesInError(result)}"
+        bool namedPropertyHasErrors = result.Errors.Exists(e =>
+            StringComparer.Ordinal.Equals(x: e.PropertyName, y: erroringProperty)
         );
+
+        if (!namedPropertyHasErrors)
+        {
+            Assert.Fail(
+                $"Should have had errors in {erroringProperty}, but found errors in {DumpPropertiesInError(result)}"
+            );
+        }
     }
 
     protected static void AssertNamedPropertiesHaveErrors(ValidationResult result, params string[] erroringProperties)
@@ -89,20 +101,23 @@ public abstract class ComplexValidatorTestBase<
         bool hasNoUnexpectedErrors = result.Errors.TrueForAll(error =>
             erroringProperties.Contains(value: error.PropertyName, comparer: StringComparer.Ordinal)
         );
-        bool hasAllExpectedErrors = Array.TrueForAll(
-            array: erroringProperties,
-            match: error => result.Errors.Exists(p => StringComparer.Ordinal.Equals(x: p.PropertyName, y: error))
+        bool hasAllExpectedErrors = Array.TrueForAll(array: erroringProperties, match: error =>
+            result.Errors.Exists(p => StringComparer.Ordinal.Equals(x: p.PropertyName, y: error))
         );
 
-        Assert.True(
-            condition: hasNoUnexpectedErrors,
-            $"Should not have had errors outside {DumpExpectedPropertiesInError(erroringProperties)}, but found errors in {DumpPropertiesInError(result)}"
-        );
+        if (!hasNoUnexpectedErrors)
+        {
+            Assert.Fail(
+                $"Should not have had errors outside {DumpExpectedPropertiesInError(erroringProperties)}, but found errors in {DumpPropertiesInError(result)}"
+            );
+        }
 
-        Assert.True(
-            condition: hasAllExpectedErrors,
-            $"Should have had errors in {DumpExpectedPropertiesInError(erroringProperties)}, but found errors in {DumpPropertiesInError(result)}"
-        );
+        if (!hasAllExpectedErrors)
+        {
+            Assert.Fail(
+                $"Should have had errors in {DumpExpectedPropertiesInError(erroringProperties)}, but found errors in {DumpPropertiesInError(result)}"
+            );
+        }
     }
 
     protected static string MakePropertyName(params string[] parts)

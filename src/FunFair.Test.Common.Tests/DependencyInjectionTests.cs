@@ -1,10 +1,11 @@
-﻿using System.Threading.Tasks;
+using System.Threading.Tasks;
 using FunFair.Test.Common.Mocks;
 using FunFair.Test.Common.Mocks.Converters.Binders;
 using FunFair.Test.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using Xunit.Sdk;
 
 namespace FunFair.Test.Common.Tests;
 
@@ -63,6 +64,19 @@ public sealed class DependencyInjectionTests : DependencyInjectionTestsBase
         this.Output.WriteLine(fullName);
 
         Assert.False(IsProxyObject(fullName), userMessage: "Should not be proxy object");
+    }
+
+    [Fact]
+    public void RequireServiceFailsForCastleCoreProxy()
+    {
+        string fullName = this.GetService<ITestInterface>().GetType().FullName ?? string.Empty;
+
+        FailException exception = Assert.Throws<FailException>(this.RequireService<ITestInterface>);
+
+        Assert.Equal(
+            expected: $"{typeof(ITestInterface).FullName} must not be a proxy object - found: {fullName}",
+            actual: exception.Message
+        );
     }
 
     [Fact]
