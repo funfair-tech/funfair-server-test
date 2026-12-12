@@ -288,6 +288,24 @@ internal static class GeneratorTestHelpers
         );
     }
 
+    // The same options are returned for every tree, as an editorconfig section matching every file would give.
+    public static Task<ImmutableArray<Diagnostic>> RunAnalyzerAsync(
+        DiagnosticAnalyzer analyzer,
+        IReadOnlyList<(string Path, string Source)> sources,
+        IReadOnlyDictionary<string, string> treeOptions
+    )
+    {
+        Compilation compilation = CreateCompilation(sources: sources, references: References.Value);
+
+        Assert.Empty(compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(IsError));
+
+        AnalyzerOptions options = new(additionalFiles: [], optionsProvider: CreateOptionsProvider(treeOptions));
+
+        return compilation
+            .WithAnalyzers([analyzer], options)
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+    }
+
     // Simulates the analyzer running on a project with no xunit reference at all (e.g. a non-test
     // project that only picks up this analyzer package transitively) - AotTestDispatcherAnalyzer must
     // no-op rather than crash when xunit's types aren't resolvable.
