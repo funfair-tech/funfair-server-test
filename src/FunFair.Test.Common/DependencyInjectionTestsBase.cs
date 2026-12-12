@@ -84,10 +84,10 @@ public abstract class DependencyInjectionTestsBase : IntegrationTestBase
         this.Output.WriteLine($"Type Name: {typeof(TInterface).FullName}");
         this.Output.WriteLine($"Type Name: {fullName}");
 
-        Assert.False(
-            IsProxyObject(fullName),
-            $"{typeof(TInterface).FullName} must not be a proxy object - found: {fullName}"
-        );
+        if (IsProxyObject(fullName))
+        {
+            Assert.Fail($"{typeof(TInterface).FullName} must not be a proxy object - found: {fullName}");
+        }
 
         return service;
     }

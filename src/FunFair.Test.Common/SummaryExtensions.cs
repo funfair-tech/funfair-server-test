@@ -53,18 +53,17 @@ public static class SummaryExtensions
 
             long allocated = (long)metric.Value;
 
-            Assert.True(
-                condition: allocated <= maximumBytes,
-                userMessage: $"Benchmark '{name}' allocated {allocated} bytes but the maximum allowed is {maximumBytes} bytes"
-            );
+            if (allocated > maximumBytes)
+            {
+                Assert.Fail(
+                    $"Benchmark '{name}' allocated {allocated} bytes but the maximum allowed is {maximumBytes} bytes"
+                );
+            }
         }
 
-        if (benchmarkName is not null && !summary.Reports.IsEmpty)
+        if (benchmarkName is not null && !summary.Reports.IsEmpty && !foundNamed)
         {
-            Assert.True(
-                condition: foundNamed,
-                userMessage: $"No benchmark named '{benchmarkName}' was found in the summary"
-            );
+            Assert.Fail($"No benchmark named '{benchmarkName}' was found in the summary");
         }
     }
 }
