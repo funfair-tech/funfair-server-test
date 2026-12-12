@@ -12,6 +12,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ### Added
 - byte[] response payload overloads for HttpClientFactoryExtensions.MockCreateClientWithResponse
 ### Fixed
+- FakeHttpMessageHandler now puts content headers (e.g. Content-Type) on Content.Headers
 ### Changed
 - Dependencies - Updated Meziantou.Analyzer to 3.0.354
 - Dependencies - Updated Credfeto.Enumeration to 1.2.174.2765

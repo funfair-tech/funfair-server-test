@@ -15,6 +15,23 @@ namespace FunFair.Test.Infrastructure.Extensions;
 public static class HttpClientFactoryExtensions
 {
     private static readonly JsonSerializerOptions SerializerOptions = new();
+    private static readonly HashSet<string> ContentHeaderNames = new(
+        [
+            "Allow",
+            "Content-Disposition",
+            "Content-Encoding",
+            "Content-Language",
+            "Content-Length",
+            "Content-Location",
+            "Content-MD5",
+            "Content-Range",
+            "Content-Type",
+            "Expires",
+            "Last-Modified",
+        ],
+        StringComparer.OrdinalIgnoreCase
+    );
+
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>(
         StringComparer.OrdinalIgnoreCase
     );
@@ -382,12 +399,25 @@ public static class HttpClientFactoryExtensions
                 Content = new StringContent(response.responseMessage),
             };
 
-            foreach ((string key, string value) in response.headers)
+            AddHeaders(httpResponseMessage: httpResponseMessage, headers: response.headers);
+
+            return httpResponseMessage;
+        }
+    }
+
+    private static void AddHeaders(HttpResponseMessage httpResponseMessage, IReadOnlyDictionary<string, string> headers)
+    {
+        foreach ((string key, string value) in headers)
+        {
+            if (ContentHeaderNames.Contains(key))
+            {
+                httpResponseMessage.Content.Headers.Remove(key);
+                httpResponseMessage.Content.Headers.TryAddWithoutValidation(name: key, value: value);
+            }
+            else
             {
                 httpResponseMessage.Headers.Add(name: key, value: value);
             }
-
-            return httpResponseMessage;
         }
     }
 
@@ -421,10 +451,7 @@ public static class HttpClientFactoryExtensions
         {
             HttpResponseMessage httpResponseMessage = new(this._statusCode) { Content = this._contentFactory() };
 
-            foreach ((string key, string value) in this._headers)
-            {
-                httpResponseMessage.Headers.Add(name: key, value: value);
-            }
+            AddHeaders(httpResponseMessage: httpResponseMessage, headers: this._headers);
 
             return httpResponseMessage;
         }

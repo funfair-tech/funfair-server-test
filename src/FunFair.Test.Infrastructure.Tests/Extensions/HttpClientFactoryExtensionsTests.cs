@@ -146,6 +146,37 @@ public sealed class HttpClientFactoryExtensionsTests : TestBase
     }
 
     [Fact]
+    public async Task MockCreateClientWithResponseWithContentTypeHeaderAsync()
+    {
+        const string clientName = "TestExample";
+
+        IHttpClientFactory httpClientFactory = GetSubstitute<IHttpClientFactory>();
+
+        Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Content-Type"] = "application/json",
+            ["Authorization"] = "Bearer 12345",
+        };
+        httpClientFactory.MockCreateClientWithResponse(
+            clientName: clientName,
+            httpStatusCode: HttpStatusCode.OK,
+            headers: headers
+        );
+
+        HttpClient client = httpClientFactory.CreateClient(clientName);
+
+        HttpResponseMessage responseMessage = await client.GetAsync(
+            new Uri(uriString: "/test", uriKind: UriKind.Relative),
+            this.CancellationToken()
+        );
+        Assert.Equal(expected: "application/json", actual: responseMessage.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            expected: "Bearer 12345",
+            actual: Assert.Single(responseMessage.Headers.GetValues("Authorization"))
+        );
+    }
+
+    [Fact]
     public async Task MockCreateClientWithResponseTypedAsync()
     {
         const string clientName = "TestExample";
