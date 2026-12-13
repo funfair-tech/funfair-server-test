@@ -15,9 +15,9 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - FakeHttpMessageHandler now puts content headers (e.g. Content-Type) on Content.Headers
 ### Changed
 - Dependencies - Updated Meziantou.Analyzer to 3.0.354
-- Dependencies - Updated Credfeto.Enumeration to 1.2.174.2765
 - DependencyInjectionTestsBase - resolve services once in RequireServiceCommon
 - Assertion helpers - build failure messages only when an assertion fails (placeholder)
+- Dependencies - Updated Credfeto.Enumeration to 1.2.175.2775
 ### Deprecated
 ### Removed
 ### Deployment Changes
