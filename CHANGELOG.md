@@ -20,6 +20,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Assertion helpers - build failure messages only when an assertion fails (placeholder)
 - Dependencies - Updated Credfeto.Enumeration to 1.2.175.2775
 - Tests - hoist repeated object allocations into static fields in test files
+- Deduplicated LoggingTestBaseTests and LoggingFolderCleanupTestBaseTests via shared base (#517)
 ### Deprecated
 ### Removed
 ### Deployment Changes
