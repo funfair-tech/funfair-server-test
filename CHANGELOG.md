@@ -13,6 +13,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - byte[] response payload overloads for HttpClientFactoryExtensions.MockCreateClientWithResponse
 ### Fixed
 - FakeHttpMessageHandler now puts content headers (e.g. Content-Type) on Content.Headers
+- FTS001-FTS004 analyzers no longer miss non-canonical dispatcher builder/provider shapes (#550)
 ### Changed
 - Dependencies - Updated Meziantou.Analyzer to 3.0.354
 - DependencyInjectionTestsBase - resolve services once in RequireServiceCommon
