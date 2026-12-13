@@ -18,46 +18,24 @@ public sealed class LoggingFolderCleanupTestBaseTests : LoggingFolderCleanupTest
     [Fact]
     public void OutputOutputs()
     {
-        DateTimeOffset now = MockDateTimeSources.Past.GetUtcNow();
-
-        try
-        {
-            this.Output.WriteLine($"Hello World. It's {now}");
-        }
-        catch (Exception exception)
-        {
-            throw new FormatException(message: "Twit", innerException: exception);
-        }
+        LoggingTestBaseSharedTests.OutputOutputs(this.Output);
     }
 
     [Fact]
     public void LoggingOutputs()
     {
-        ILogger<LoggingFolderCleanupTestBaseTests> logger = this.GetTypedLogger<LoggingFolderCleanupTestBaseTests>();
-
-        DateTimeOffset now = MockDateTimeSources.Past.GetUtcNow();
-
-        try
-        {
-            logger.LogHelloWorld(now);
-        }
-        catch (Exception exception)
-        {
-            throw new FormatException(message: "Twit", innerException: exception);
-        }
+        LoggingTestBaseSharedTests.LoggingOutputs(this.GetTypedLogger<LoggingFolderCleanupTestBaseTests>());
     }
 
     [Fact]
     public void MakeFaker()
     {
-        IReadOnlyList<ExampleObject> fake = MakeFake<ExampleObject>(
-            rules: rules => rules.RuleFor(property: x => x.Name, setter: (f, _) => f.Company.Bs()),
-            itemCount: 10
+        LoggingTestBaseSharedTests.MakeFaker(output: this.Output, makeFake: () =>
+            MakeFake<ExampleObject>(
+                rules: rules => rules.RuleFor(property: x => x.Name, setter: (f, _) => f.Company.Bs()),
+                itemCount: 10
+            )
         );
-
-        Assert.Equal(expected: 10, actual: fake.Count);
-
-        fake.ForEach(item => this.Output.WriteLine($"* {item.Name}"));
     }
 
     [Fact]
