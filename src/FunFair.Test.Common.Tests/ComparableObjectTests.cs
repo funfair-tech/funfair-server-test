@@ -43,7 +43,7 @@ public sealed class ComparableObjectTests : ComparableObjectTestBase<string>
 
     public static TheoryData<string, Action<ComparableObjectTests>> BaseCaseData()
     {
-        return BuildDispatcherCases<ComparableObjectTests>().ToTheoryData();
+        return DispatcherCaseTables.ComparableObject<ComparableObjectTests, string>().ToTheoryData();
     }
 
     [Theory]

@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using FunFair.Test.Infrastructure.Helpers;
 using Xunit;
-using static FunFair.Test.Common.DispatcherCaseData;
 
 namespace FunFair.Test.Common;
 
@@ -94,27 +93,6 @@ public abstract class JsonConverterObjectTestBase<
         UnusedVariable(exception);
     }
 
-    // Single source of truth for the AOT dispatcher case table (see FunFair.Test.Source.Generator's
-    // AotTestDispatcherAnalyzer, FTS003); see EquatableObjectTestBase<TObject>.BuildDispatcherCases for why this
-    // must stay an ordinary static generic method rather than a [MemberData] provider itself.
-    [SuppressMessage(
-        category: "Microsoft.Design",
-        checkId: "CA1000:Do not declare static members on generic types",
-        Justification = "Not a [MemberData] provider itself - a shared helper closed leaf classes call via "
-            + "JsonConverterObjectTestBase<TConverter, TObject>.BuildDispatcherCases<TSelf>(), avoiding a "
-            + "hand-copied case table per leaf"
-    )]
-    public static (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>()
-        where TSelf : JsonConverterObjectTestBase<TConverter, TObject>
-    {
-        return
-        [
-            Case<TSelf>(t => t.RoundTrip()),
-            Case<TSelf>(t => t.Serializes()),
-            Case<TSelf>(t => t.ShouldNotDeserialize()),
-        ];
-    }
-
     private sealed class Model : IEquatable<Model>
     {
         public TObject? Value { get; init; }
@@ -146,10 +124,8 @@ public abstract class JsonConverterObjectTestBase<
 
         private static bool AreEqual(Model? m1, Model? m2)
         {
-            return ReferenceObjectHelpers.AreEqual(
-                left: m1,
-                right: m2,
-                eq: (l, r) => AreValuesEqual(o1: l.Value, o2: r.Value)
+            return ReferenceObjectHelpers.AreEqual(left: m1, right: m2, eq: (l, r) =>
+                AreValuesEqual(o1: l.Value, o2: r.Value)
             );
         }
 
