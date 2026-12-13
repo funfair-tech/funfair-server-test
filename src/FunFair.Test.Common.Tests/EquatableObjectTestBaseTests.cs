@@ -28,7 +28,7 @@ public sealed class EquatableObjectTestBaseTests : EquatableObjectTestBase<strin
 
     public static TheoryData<string, Action<EquatableObjectTestBaseTests>> BaseCaseData()
     {
-        return BuildDispatcherCases<EquatableObjectTestBaseTests>().ToTheoryData();
+        return DispatcherCaseTables.EquatableObject<EquatableObjectTestBaseTests, string>().ToTheoryData();
     }
 
     [Theory]
