@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using Xunit;
-using static FunFair.Test.Common.DispatcherCaseData;
 
 namespace FunFair.Test.Common;
 
@@ -330,75 +328,5 @@ public abstract class ComparableObjectTestBase<TObject> : EquatableObjectTestBas
     public void UntypedCompareToValue2GreaterThanValue1()
     {
         Assert.True(UntypedCompareTo(l: this.Value2, r: this.Value1) > 0, userMessage: "Should be greater than 0");
-    }
-
-    // Single source of truth for the AOT dispatcher case table (see FunFair.Test.Source.Generator's
-    // AotTestDispatcherAnalyzer, FTS003); see EquatableObjectTestBase<TObject>.BuildDispatcherCases for why this
-    // must stay an ordinary static generic method rather than a [MemberData] provider itself.
-    [SuppressMessage(
-        category: "Meziantou.Analyzer",
-        checkId: "MA0051:Method is too long",
-        Justification = "Flat data table of AOT test cases, not control-flow complexity"
-    )]
-    [SuppressMessage(
-        category: "Microsoft.Design",
-        checkId: "CA1000:Do not declare static members on generic types",
-        Justification = "Not a [MemberData] provider itself - a shared helper closed leaf classes call via "
-            + "ComparableObjectTestBase<T>.BuildDispatcherCases<TSelf>(), avoiding a hand-copied case table per leaf"
-    )]
-    [SuppressMessage(
-        category: "Philips.CodeAnalysis.DuplicateCodeAnalyzer",
-        checkId: "PH2071:Duplicate code",
-        Justification = "Structurally mirrors ComparableValueTestBase<T>.BuildDispatcherCases by design - the "
-            + "object/struct dispatcher hierarchies intentionally cover the same named test cases"
-    )]
-    public static new (string Name, Action<TSelf> Action)[] BuildDispatcherCases<TSelf>()
-        where TSelf : ComparableObjectTestBase<TObject>
-    {
-        return
-        [
-            .. EquatableObjectTestBase<TObject>.BuildDispatcherCases<TSelf>(),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToNullObjectIsNotGreaterThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanNullObjectIsNotGreaterThanValue2()),
-            Case<TSelf>(t => t.OperatorGreaterThanNullObjectIsNotGreaterThanValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToNullObjectIsNotGreaterThanOrEquivalentToValue2()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue1IsGreaterThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue1IsGreaterThanOrEquivalentToNullObject()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue1IsGreaterThanOrEquivalentToItself()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue1IsNotGreaterThanOrEquivalentToValue2()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue2IsGreaterThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanOrEqualToValue2IsGreaterThanOrEquivalentToNullObject()),
-            Case<TSelf>(t => t.OperatorGreaterThanValue1IsGreaterThanNullObject()),
-            Case<TSelf>(t => t.OperatorGreaterThanValue1IsNotGreaterThanValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanValue1IsNotGreaterThanValue2()),
-            Case<TSelf>(t => t.OperatorGreaterThanValue2IsGreaterThanValue1()),
-            Case<TSelf>(t => t.OperatorGreaterThanValue2IsGreaterThanNullObject()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToNullObjectIsLessThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorLessThanNullObjectIsLessThanValue1()),
-            Case<TSelf>(t => t.OperatorLessThanNullObjectIsLessThanValue2()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToNullObjectIsLessThanOrEquivalentToValue2()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue1IsNotLessThanOrEquivalentToNullObject()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue1IsLessThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue1IsLessThanOrEquivalentToValue2()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue1IsLessThanOrEquivalentToItself()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue2IsNotLessThanOrEquivalentToNullObject()),
-            Case<TSelf>(t => t.OperatorLessThanOrEqualToValue2IsNotLessThanOrEquivalentToValue1()),
-            Case<TSelf>(t => t.OperatorLessThanValue1IsNotLessThanNullObject()),
-            Case<TSelf>(t => t.OperatorLessThanValue1IsLessThanValue2()),
-            Case<TSelf>(t => t.OperatorLessThanValue1IsNotLessThanValue1()),
-            Case<TSelf>(t => t.OperatorLessThanValue2IsNotLessThanNullObject()),
-            Case<TSelf>(t => t.OperatorLessThanValue2IsNotLessThanValue1()),
-            Case<TSelf>(t => t.TypedCompareToValue1EqualToEquivalentToValue1()),
-            Case<TSelf>(t => t.TypedCompareToValue1GreaterThanNullObject()),
-            Case<TSelf>(t => t.TypedCompareToValue1LessThanValue2()),
-            Case<TSelf>(t => t.TypedCompareToValue2GreaterThanValue1()),
-            Case<TSelf>(t => t.UntypedCompareToValue1EqualsUnTypedValue1Alias()),
-            Case<TSelf>(t => t.UntypedCompareToValue1EqualToEquivalentToValue1()),
-            Case<TSelf>(t => t.UntypedCompareToValue1GreaterThanToNullObject()),
-            Case<TSelf>(t => t.UntypedCompareToValue1LessThanValue2()),
-            Case<TSelf>(t => t.UntypedCompareToValue1ToOtherTypedObjectThrowsArgumentException()),
-            Case<TSelf>(t => t.UntypedCompareToValue2GreaterThanUnTypedValue1Alias()),
-            Case<TSelf>(t => t.UntypedCompareToValue2GreaterThanValue1()),
-        ];
     }
 }

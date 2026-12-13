@@ -64,9 +64,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor IncompleteCaseBuilderRule = new(
         id: "FTS003",
         title: "Incomplete AOT test dispatcher case builder",
-        messageFormat: "'{0}."
-            + BUILDER_METHOD_NAME
-            + "' does not list a case for [DispatchedTest] method '{1}' - "
+        messageFormat: "'{0}' does not list a case for [DispatchedTest] method '{1}' - "
             + "leaf classes delegating to it will not run that test",
         category: CATEGORY,
         defaultSeverity: DiagnosticSeverity.Error,
@@ -76,12 +74,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor MissingParentCaseBuilderSpreadRule = new(
         id: "FTS004",
         title: "AOT test dispatcher case builder does not include its parent's cases",
-        messageFormat: "'{0}."
-            + BUILDER_METHOD_NAME
-            + "' does not include '{1}."
-            + BUILDER_METHOD_NAME
-            + "' - "
-            + "leaf classes delegating to it will not run the inherited [DispatchedTest] methods",
+        messageFormat: "'{0}' does not include '{1}' - leaf classes delegating to it will not run the inherited [DispatchedTest] methods",
         category: CATEGORY,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true
@@ -191,12 +184,13 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         // for FunFair.Test.Common's base classes is that project alone (consumers only see those builders as
         // metadata), and such a compilation, a consumer's included, does not necessarily reference the xunit types
         // the leaf-class checks need.
-        if (!context.IsGeneratedCode && IsCaseBuilder(method: methodSymbol, symbols: symbols))
+        if (!context.IsGeneratedCode && CaseBuilderOwner(method: methodSymbol, symbols: symbols) is { } builderOwner)
         {
             AnalyzeDispatcherCaseBuilder(
                 context,
                 builderSyntax: methodSyntax,
-                typeSymbol: containingType,
+                builder: methodSymbol,
+                typeSymbol: builderOwner,
                 symbols: symbols,
                 hierarchy: hierarchy
             );
@@ -365,6 +359,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeDispatcherCaseBuilder(
         in SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax builderSyntax,
+        IMethodSymbol builder,
         INamedTypeSymbol typeSymbol,
         WellKnownSymbols symbols,
         TypeHierarchyCache hierarchy
@@ -386,8 +381,11 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         Location location = builderSyntax.Identifier.GetLocation();
 
+        string builderName = BuilderDisplayName(builder);
+
         ReportMissingParentCaseBuilderSpread(
             context,
+            builderName: builderName,
             typeSymbol: typeSymbol,
             shape: shape,
             location: location,
@@ -396,6 +394,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         ReportIncompleteCaseBuilder(
             context,
+            builderName: builderName,
             typeSymbol: typeSymbol,
             shape: shape,
             location: location,
@@ -403,8 +402,16 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         );
     }
 
+    // "Owner.Method": the declaring type alone no longer identifies a builder now that every one of them can live on
+    // the one non-generic DispatcherCaseTables class.
+    private static string BuilderDisplayName(IMethodSymbol builder)
+    {
+        return builder.ContainingType.Name + "." + builder.Name;
+    }
+
     private static void ReportIncompleteCaseBuilder(
         in SyntaxNodeAnalysisContext context,
+        string builderName,
         INamedTypeSymbol typeSymbol,
         CaseCompositionShape shape,
         Location location,
@@ -425,9 +432,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         if (
             dispatchedTestNames.Count == 0
             || shape.HasUnknowableCaseName
-            || !shape.ComposedBuilders.All(builder =>
-                hierarchy.IsAncestorOf(ancestor: builder.ContainingType, type: typeSymbol)
-            )
+            || !shape.ComposedBuilders.All(owner => hierarchy.IsAncestorOf(ancestor: owner, type: typeSymbol))
         )
         {
             return;
@@ -435,7 +440,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         foreach (string testName in dispatchedTestNames.Where(testName => !shape.ListsCase(testName)))
         {
-            context.ReportDiagnostic(Diagnostic.Create(IncompleteCaseBuilderRule, location, typeSymbol.Name, testName));
+            context.ReportDiagnostic(Diagnostic.Create(IncompleteCaseBuilderRule, location, builderName, testName));
         }
     }
 
@@ -444,6 +449,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     // (see TypeHierarchyCache.BuilderSlice), provided it composes in the nearest ancestor builder.
     private static void ReportMissingParentCaseBuilderSpread(
         in SyntaxNodeAnalysisContext context,
+        string builderName,
         INamedTypeSymbol typeSymbol,
         CaseCompositionShape shape,
         Location location,
@@ -452,34 +458,67 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     {
         INamedTypeSymbol? parentWithBuilder = hierarchy.NearestAncestorWithCaseBuilder(typeSymbol);
 
-        if (parentWithBuilder is null)
+        if (parentWithBuilder is null || hierarchy.CaseBuilderOf(parentWithBuilder) is not { } parentBuilder)
         {
             return;
         }
 
-        if (!shape.ComposedBuilders.Any(builder => IsBuilderOwnedBy(builder: builder, owner: parentWithBuilder)))
+        if (!shape.ComposedBuilders.Any(owner => IsSameType(left: owner, right: parentWithBuilder)))
         {
             context.ReportDiagnostic(
-                Diagnostic.Create(MissingParentCaseBuilderSpreadRule, location, typeSymbol.Name, parentWithBuilder.Name)
+                Diagnostic.Create(
+                    MissingParentCaseBuilderSpreadRule,
+                    location,
+                    builderName,
+                    BuilderDisplayName(parentBuilder)
+                )
             );
         }
     }
 
-    // A case builder has exactly the shape of every FunFair.Test.Common base class's builder:
-    // "static IEnumerable<(string, Action<TSelf>)> BuildDispatcherCases<TSelf>() where TSelf : DeclaringType", with
-    // any enumerable return type (an array, a list, an iterator's IEnumerable) and any tuple element names. TSelf
-    // being constrained to the declaring type is what lets FTS003 and FTS004 hold it to its own slice of the chain, so
-    // anything else of that name (a leaf's [MemberData] provider, say) is not a builder, and is left to FTS002 when it
-    // is a provider.
-    private static bool IsCaseBuilder(IMethodSymbol method, WellKnownSymbols symbols)
+    // A case builder returns "IEnumerable<(string, Action<TSelf>)>" for a static, parameterless method whose first type
+    // parameter is TSelf, with any enumerable return type (an array, a list, an iterator's IEnumerable) and any tuple
+    // element names. It is one of two shapes, and the type it returns is the class whose slice of the chain it covers
+    // (its owner), which is what FTS003 and FTS004 hold it to:
+    //  - a method on the non-generic FunFair.Test.Common.DispatcherCaseTables class (any name, any further type
+    //    parameters for the base class's own ones), owned by the class TSelf is constrained to;
+    //  - "BuildDispatcherCases<TSelf>() where TSelf : DeclaringType", owned by its declaring type.
+    // Anything else (a leaf's [MemberData] provider, say) is not a builder, and is left to FTS002 when it is a provider.
+    private static INamedTypeSymbol? CaseBuilderOwner(IMethodSymbol method, WellKnownSymbols symbols)
     {
         IMethodSymbol definition = method.OriginalDefinition;
 
-        return definition is { IsStatic: true, Parameters.IsEmpty: true, TypeParameters.Length: 1 }
+        if (
+            definition is not { IsStatic: true, Parameters.IsEmpty: true, TypeParameters.IsEmpty: false }
+            || EnumeratedType(definition.ReturnType) is not { } caseType
+            || !IsCaseTuple(caseType: caseType, selfType: definition.TypeParameters[0], symbols: symbols)
+        )
+        {
+            return null;
+        }
+
+        ITypeParameterSymbol self = definition.TypeParameters[0];
+
+        if (IsSameType(left: definition.ContainingType, right: symbols.DispatcherCaseTablesType))
+        {
+            return self
+                .ConstraintTypes.OfType<INamedTypeSymbol>()
+                .FirstOrDefault(constraint => constraint.TypeKind == TypeKind.Class)
+                ?.OriginalDefinition;
+        }
+
+        return
+            definition.TypeParameters.Length == 1
             && StringComparer.Ordinal.Equals(definition.Name, BUILDER_METHOD_NAME)
-            && IsConstrainedTo(typeParameter: definition.TypeParameters[0], type: definition.ContainingType)
-            && EnumeratedType(definition.ReturnType) is { } caseType
-            && IsCaseTuple(caseType: caseType, selfType: definition.TypeParameters[0], symbols: symbols);
+            && IsConstrainedTo(typeParameter: self, type: definition.ContainingType)
+            ? definition.ContainingType.OriginalDefinition
+            : null;
+    }
+
+    private static bool IsSameType(INamedTypeSymbol left, INamedTypeSymbol? right)
+    {
+        return right is not null
+            && SymbolEqualityComparer.Default.Equals(left.OriginalDefinition, right.OriginalDefinition);
     }
 
     private static bool IsConstrainedTo(ITypeParameterSymbol typeParameter, INamedTypeSymbol type)
@@ -517,17 +556,6 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
             && tupleType.TupleElements[1].Type is INamedTypeSymbol actionType
             && SymbolEqualityComparer.Default.Equals(actionType.OriginalDefinition, symbols.ActionType)
             && SymbolEqualityComparer.Default.Equals(actionType.TypeArguments[0], selfType);
-    }
-
-    // Resolved rather than matched by name, so a grandparent's, an unrelated type's or the builder's own
-    // BuildDispatcherCases (a copy-paste slip that drops the parent's cases or recurses forever) is not mistaken for
-    // the parent's.
-    private static bool IsBuilderOwnedBy(IMethodSymbol builder, INamedTypeSymbol owner)
-    {
-        return SymbolEqualityComparer.Default.Equals(
-            builder.ContainingType.OriginalDefinition,
-            owner.OriginalDefinition
-        );
     }
 
     private static void ReportMissingDispatcher(
@@ -723,7 +751,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     }
 
     // The [DispatchedTest] names the provider's cases cover: those it lists itself, plus those of every builder it
-    // composes in (a provider that delegates with "BuildDispatcherCases<TSelf>().ToTheoryData()", or spreads or
+    // composes in (a provider that delegates with "DispatcherCaseTables.X<TSelf, ...>().ToTheoryData()", or spreads or
     // concatenates it). Null means the cover cannot be worked out from the provider's own source, so the check abstains.
     private static HashSet<string>? TryGetCoveredCaseNames(
         SyntaxNode providerSyntax,
@@ -757,8 +785,9 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         // Only a builder owned by the leaf or one of its ancestors is known to hold nothing but that chain's cases; any
         // other (an unrelated type's) could list anything, so the check abstains rather than guess.
         if (
-            !shape.ComposedBuilders.All(builder =>
-                IsBuilderInChainOf(builder: builder, classSymbol: classSymbol, hierarchy: hierarchy)
+            !shape.ComposedBuilders.All(owner =>
+                IsSameType(left: owner, right: classSymbol)
+                || hierarchy.IsAncestorOf(ancestor: owner, type: classSymbol)
             )
         )
         {
@@ -766,22 +795,10 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         }
 
         names.UnionWith(
-            shape.ComposedBuilders.SelectMany(builder =>
-                CollectBuilderCover(owner: builder.ContainingType, hierarchy: hierarchy)
-            )
+            shape.ComposedBuilders.SelectMany(owner => CollectBuilderCover(owner: owner, hierarchy: hierarchy))
         );
 
         return names;
-    }
-
-    private static bool IsBuilderInChainOf(
-        IMethodSymbol builder,
-        INamedTypeSymbol classSymbol,
-        TypeHierarchyCache hierarchy
-    )
-    {
-        return IsBuilderOwnedBy(builder: builder, owner: classSymbol)
-            || hierarchy.IsAncestorOf(ancestor: builder.ContainingType, type: classSymbol);
     }
 
     // FTS003 and FTS004 hold each builder to listing its slice's [DispatchedTest] methods (its owner's and those of
@@ -845,7 +862,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     // How a case builder or [MemberData] provider composes the cases it returns. Recognised: collection expressions,
     // array creations and argument-less collection initialisers (whose elements are read), spreads, Concat, Append,
     // Prepend, ToArray, ToList and Empty from System.Linq.Enumerable, Array.Empty, DispatcherCaseData.ToTheoryData, a
-    // static BuildDispatcherCases builder call (recorded, not read into) and a local initialised with any of these that is
+    // case builder call (recorded by owner, not read into; see CaseBuilderOwner) and a local initialised with any of these that is
     // read nowhere else; an iterator's "yield return" elements are read the same way. A property provider's getter (or
     // its getter-only initialiser) and a readonly field provider's initialiser are read as a method's return is.
     // Anything else leaves the shape unrecognised, so every check built on it abstains: they are errors that cannot be
@@ -870,7 +887,7 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         private readonly HashSet<string> _caseNames = [with(StringComparer.Ordinal)];
 
-        private readonly List<IMethodSymbol> _composedBuilders = [];
+        private readonly List<INamedTypeSymbol> _composedBuilders = [];
 
         private readonly SyntaxNode _memberSyntax;
 
@@ -895,13 +912,14 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         public bool IsRecognised { get; private set; }
 
         // A case whose name is only known at runtime (a non-constant expressionText), or cases composed in from a
-        // BuildDispatcherCases overload that is not a builder: the shape is still followed, but a check that needs
-        // every name must abstain.
+        // BuildDispatcherCases overload or DispatcherCaseTables method that is not a builder: the shape is still
+        // followed, but a check that needs every name must abstain.
         public bool HasUnknowableCaseName { get; private set; }
 
         public IEnumerable<string> CaseNames => this._caseNames;
 
-        public IReadOnlyList<IMethodSymbol> ComposedBuilders => this._composedBuilders;
+        // The owners (see CaseBuilderOwner) of the case builders composed in.
+        public IReadOnlyList<INamedTypeSymbol> ComposedBuilders => this._composedBuilders;
 
         public bool ListsCase(string testName)
         {
@@ -1199,14 +1217,21 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
             IMethodSymbol method = operation.TargetMethod.ReducedFrom ?? operation.TargetMethod;
 
-            // Only a method of the builder shape is recorded: a same-named overload of another shape (taking an
-            // argument, say) is not the parent's builder, so composing it in still leaves FTS004 to report the missing
-            // parent, while its unknown cases leave the completeness checks nothing to go on.
-            if (method.IsStatic && StringComparer.Ordinal.Equals(method.Name, BUILDER_METHOD_NAME))
+            // Only a method of the builder shape is recorded: a same-named overload (or a DispatcherCaseTables
+            // method) of another shape (taking an argument, say) is not the parent's builder, so composing it in still
+            // leaves FTS004 to report the missing parent, while its unknown cases leave the completeness checks
+            // nothing to go on.
+            if (
+                method.IsStatic
+                && (
+                    StringComparer.Ordinal.Equals(method.Name, BUILDER_METHOD_NAME)
+                    || IsSameType(left: method.ContainingType, right: this._symbols.DispatcherCaseTablesType)
+                )
+            )
             {
-                if (IsCaseBuilder(method: method, symbols: this._symbols))
+                if (CaseBuilderOwner(method: method, symbols: this._symbols) is { } owner)
                 {
-                    this._composedBuilders.Add(method);
+                    this._composedBuilders.Add(owner);
                 }
                 else
                 {
@@ -1444,6 +1469,9 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
             this.MemberDataAttribute = compilation.GetTypeByMetadataName("Xunit.MemberDataAttribute");
             this.ActionType = compilation.GetTypeByMetadataName("System.Action`1");
             this.DispatcherCaseDataType = compilation.GetTypeByMetadataName("FunFair.Test.Common.DispatcherCaseData");
+            this.DispatcherCaseTablesType = compilation.GetTypeByMetadataName(
+                "FunFair.Test.Common.DispatcherCaseTables"
+            );
             this.EnumerableType = compilation.GetTypeByMetadataName("System.Linq.Enumerable");
         }
 
@@ -1457,6 +1485,8 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
 
         public INamedTypeSymbol? DispatcherCaseDataType { get; }
 
+        public INamedTypeSymbol? DispatcherCaseTablesType { get; }
+
         public INamedTypeSymbol? EnumerableType { get; }
 
         public bool IsComplete =>
@@ -1468,6 +1498,10 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
     // compilation however deep or widely shared the hierarchy is.
     private sealed class TypeHierarchyCache
     {
+        // Owner type (see CaseBuilderOwner) to its DispatcherCaseTables method; the first one wins should two share
+        // an owner.
+        private readonly ImmutableDictionary<INamedTypeSymbol, IMethodSymbol> _caseTableBuilders;
+
         private readonly WellKnownSymbols _symbols;
 
         private ImmutableDictionary<INamedTypeSymbol, ImmutableArray<INamedTypeSymbol>> _baseChains =
@@ -1478,14 +1512,15 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
         private ImmutableDictionary<INamedTypeSymbol, ImmutableArray<string>> _dispatchedTestNames =
             ImmutableDictionary.Create<INamedTypeSymbol, ImmutableArray<string>>(SymbolEqualityComparer.Default);
 
-        private ImmutableDictionary<INamedTypeSymbol, bool> _hasCaseBuilder = ImmutableDictionary.Create<
+        private ImmutableDictionary<INamedTypeSymbol, IMethodSymbol?> _caseBuilders = ImmutableDictionary.Create<
             INamedTypeSymbol,
-            bool
+            IMethodSymbol?
         >(SymbolEqualityComparer.Default);
 
         public TypeHierarchyCache(WellKnownSymbols symbols)
         {
             this._symbols = symbols;
+            this._caseTableBuilders = CollectCaseTableBuilders(symbols);
         }
 
         // Every base type is walked, not just FunFair.Test.Common's: a consumer's own intermediate base carrying
@@ -1539,17 +1574,59 @@ public sealed class AotTestDispatcherAnalyzer : DiagnosticAnalyzer
                 );
         }
 
-        private bool HasCaseBuilder(INamedTypeSymbol type)
+        // The case builder that owns type's slice of the chain (see CaseBuilderOwner): its DispatcherCaseTables method
+        // when there is one, otherwise its own BuildDispatcherCases.
+        public IMethodSymbol? CaseBuilderOf(INamedTypeSymbol type)
         {
             return ImmutableInterlocked.GetOrAdd(
-                location: ref this._hasCaseBuilder,
-                key: type,
-                valueFactory: static (key, s) =>
-                    key.GetMembers(BUILDER_METHOD_NAME)
-                        .OfType<IMethodSymbol>()
-                        .Any(method => IsCaseBuilder(method: method, symbols: s)),
-                factoryArgument: this._symbols
+                location: ref this._caseBuilders,
+                key: type.OriginalDefinition,
+                valueFactory: static (key, cache) => cache.FindCaseBuilder(key),
+                factoryArgument: this
             );
+        }
+
+        private bool HasCaseBuilder(INamedTypeSymbol type)
+        {
+            return this.CaseBuilderOf(type) is not null;
+        }
+
+        private IMethodSymbol? FindCaseBuilder(INamedTypeSymbol typeDefinition)
+        {
+            return this._caseTableBuilders.TryGetValue(typeDefinition, out IMethodSymbol? tableBuilder)
+                ? tableBuilder
+                : typeDefinition
+                    .GetMembers(BUILDER_METHOD_NAME)
+                    .OfType<IMethodSymbol>()
+                    .FirstOrDefault(method =>
+                        CaseBuilderOwner(method: method, symbols: this._symbols) is { } owner
+                        && IsSameType(left: owner, right: typeDefinition)
+                    );
+        }
+
+        private static ImmutableDictionary<INamedTypeSymbol, IMethodSymbol> CollectCaseTableBuilders(
+            WellKnownSymbols symbols
+        )
+        {
+            ImmutableDictionary<INamedTypeSymbol, IMethodSymbol>.Builder builders = ImmutableDictionary.CreateBuilder<
+                INamedTypeSymbol,
+                IMethodSymbol
+            >(SymbolEqualityComparer.Default);
+
+            if (symbols.DispatcherCaseTablesType is null)
+            {
+                return builders.ToImmutable();
+            }
+
+            foreach (IMethodSymbol method in symbols.DispatcherCaseTablesType.GetMembers().OfType<IMethodSymbol>())
+            {
+                if (CaseBuilderOwner(method: method, symbols: symbols) is { } owner && !builders.ContainsKey(owner))
+                {
+                    builders.Add(key: owner, value: method);
+                }
+            }
+
+            return builders.ToImmutable();
         }
 
         private static ImmutableArray<INamedTypeSymbol> CollectBaseChain(INamedTypeSymbol type)

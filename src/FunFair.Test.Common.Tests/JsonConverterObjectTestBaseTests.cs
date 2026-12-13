@@ -21,7 +21,9 @@ public sealed class JsonConverterObjectTestBaseTests : JsonConverterObjectTestBa
 
     public static TheoryData<string, Action<JsonConverterObjectTestBaseTests>> BaseCaseData()
     {
-        return BuildDispatcherCases<JsonConverterObjectTestBaseTests>().ToTheoryData();
+        return DispatcherCaseTables
+            .JsonConverterObject<JsonConverterObjectTestBaseTests, ModelConverter, Model>()
+            .ToTheoryData();
     }
 
     [Theory]
