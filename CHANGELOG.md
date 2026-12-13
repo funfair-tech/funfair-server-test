@@ -21,6 +21,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated Credfeto.Enumeration to 1.2.175.2775
 - Tests - hoist repeated object allocations into static fields in test files
 - Deduplicated LoggingTestBaseTests and LoggingFolderCleanupTestBaseTests via shared base (#517)
+- Moved AOT dispatcher case builders to non-generic DispatcherCaseTables to avoid CA1000
 ### Deprecated
 ### Removed
 ### Deployment Changes
