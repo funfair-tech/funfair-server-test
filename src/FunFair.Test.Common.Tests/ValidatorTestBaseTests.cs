@@ -52,7 +52,9 @@ public sealed class ValidatorTestBaseTests : ValidatorTestBase<TestSimpleValidat
 
     public static TheoryData<string, Action<ValidatorTestBaseTests>> BaseCaseData()
     {
-        return BuildDispatcherCases<ValidatorTestBaseTests>().ToTheoryData();
+        return DispatcherCaseTables
+            .Validator<ValidatorTestBaseTests, TestSimpleValidator, ExampleObject>()
+            .ToTheoryData();
     }
 
     [Theory]

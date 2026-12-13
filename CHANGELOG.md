@@ -14,6 +14,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ### Fixed
 - FakeHttpMessageHandler now puts content headers (e.g. Content-Type) on Content.Headers
 - FTS001-FTS004 analyzers no longer miss non-canonical dispatcher builder/provider shapes (#550)
+- AOT dispatcher test analyzer now recognises DispatcherCaseTables methods
 ### Changed
 - Dependencies - Updated Meziantou.Analyzer to 3.0.354
 - DependencyInjectionTestsBase - resolve services once in RequireServiceCommon
@@ -21,6 +22,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Dependencies - Updated Credfeto.Enumeration to 1.2.175.2775
 - Tests - hoist repeated object allocations into static fields in test files
 - Deduplicated LoggingTestBaseTests and LoggingFolderCleanupTestBaseTests via shared base (#517)
+- Breaking: BuildDispatcherCases on the *TestBase<> classes replaced by DispatcherCaseTables
+- ValidatorTestBase.EverythingValid is now protected internal abstract
 ### Deprecated
 ### Removed
 ### Deployment Changes
