@@ -24,6 +24,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Deduplicated LoggingTestBaseTests and LoggingFolderCleanupTestBaseTests via shared base (#517)
 - Breaking: BuildDispatcherCases on the *TestBase<> classes replaced by DispatcherCaseTables
 - ValidatorTestBase.EverythingValid is now protected internal abstract
+- Dependencies - Updated Roslynator.Analyzers to 5.1.0
 ### Deprecated
 ### Removed
 ### Deployment Changes
