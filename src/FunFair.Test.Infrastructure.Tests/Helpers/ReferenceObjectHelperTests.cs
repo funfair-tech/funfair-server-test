@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using FunFair.Test.Common;
 using FunFair.Test.Infrastructure.Helpers;
 using FunFair.Test.Infrastructure.Tests.Mocks;
@@ -8,6 +8,14 @@ namespace FunFair.Test.Infrastructure.Tests.Helpers;
 
 public sealed class ReferenceObjectHelperTests : TestBase
 {
+    private static readonly MockGenericModel<int> One = new(value: 1);
+
+    // A distinct instance equal in value to One: AreEqual and Compare short-circuit on reference equality, so the
+    // value-equality tests need two separate objects to reach the eq/cmp delegates.
+    private static readonly MockGenericModel<int> OtherOne = new(value: 1);
+
+    private static readonly MockGenericModel<int> Two = new(value: 2);
+
     private readonly Func<MockGenericModel<int>, MockGenericModel<int>, int> _compare = (left, right) =>
         left.Value.CompareTo(right.Value);
 
@@ -17,12 +25,8 @@ public sealed class ReferenceObjectHelperTests : TestBase
     [Fact]
     public void ObjectsAreEqualIfTheirNonReferencePartsAreEquals()
     {
-        const int value = 1;
-        MockGenericModel<int> left = new(value);
-        MockGenericModel<int> right = new(value);
-
         Assert.True(
-            ReferenceObjectHelpers.AreEqual(left: left, right: right, eq: (l, r) => l.Value.Equals(r.Value)),
+            ReferenceObjectHelpers.AreEqual(left: One, right: OtherOne, eq: (l, r) => l.Value.Equals(r.Value)),
             userMessage: "Should be same"
         );
     }
@@ -30,10 +34,8 @@ public sealed class ReferenceObjectHelperTests : TestBase
     [Fact]
     public void ObjectsAreEqualIfTheyAreSameReference()
     {
-        MockGenericModel<int> obj = new(value: 1);
-
         Assert.True(
-            ReferenceObjectHelpers.AreEqual(left: obj, right: obj, eq: this._equals),
+            ReferenceObjectHelpers.AreEqual(left: One, right: One, eq: this._equals),
             userMessage: "Should be same"
         );
     }
@@ -42,10 +44,9 @@ public sealed class ReferenceObjectHelperTests : TestBase
     public void ObjectsAreNotEqualIfLeftIsNull()
     {
         MockGenericModel<int>? left = null;
-        MockGenericModel<int> right = new(value: 1);
 
         Assert.False(
-            ReferenceObjectHelpers.AreEqual(left: left, right: right, eq: this._equals),
+            ReferenceObjectHelpers.AreEqual(left: left, right: One, eq: this._equals),
             userMessage: "Should be different"
         );
     }
@@ -53,11 +54,10 @@ public sealed class ReferenceObjectHelperTests : TestBase
     [Fact]
     public void ObjectsAreNotEqualIfRightIsNull()
     {
-        MockGenericModel<int> left = new(value: 1);
         MockGenericModel<int>? right = null;
 
         Assert.False(
-            ReferenceObjectHelpers.AreEqual(left: left, right: right, eq: this._equals),
+            ReferenceObjectHelpers.AreEqual(left: One, right: right, eq: this._equals),
             userMessage: "Should be different"
         );
     }
@@ -65,11 +65,8 @@ public sealed class ReferenceObjectHelperTests : TestBase
     [Fact]
     public void ObjectsAreNotEqualIfTheirNonReferencePartsAreNotEquals()
     {
-        MockGenericModel<int> left = new(value: 1);
-        MockGenericModel<int> right = new(value: 2);
-
         Assert.False(
-            ReferenceObjectHelpers.AreEqual(left: left, right: right, eq: this._equals),
+            ReferenceObjectHelpers.AreEqual(left: One, right: Two, eq: this._equals),
             userMessage: "Should be different"
         );
     }
@@ -78,53 +75,39 @@ public sealed class ReferenceObjectHelperTests : TestBase
     public void ObjectsAreNotSameIfLeftIsNull()
     {
         MockGenericModel<int>? left = null;
-        MockGenericModel<int> right = new(value: 1);
 
-        Assert.Equal(expected: -1, ReferenceObjectHelpers.Compare(left: left, right: right, cmp: this._compare));
+        Assert.Equal(expected: -1, ReferenceObjectHelpers.Compare(left: left, right: One, cmp: this._compare));
     }
 
     [Fact]
     public void ObjectsAreNotSameIfLeftNonReferenceIsBigger()
     {
-        MockGenericModel<int> left = new(value: 2);
-        MockGenericModel<int> right = new(value: 1);
-
-        Assert.Equal(expected: 1, ReferenceObjectHelpers.Compare(left: left, right: right, cmp: this._compare));
+        Assert.Equal(expected: 1, ReferenceObjectHelpers.Compare(left: Two, right: One, cmp: this._compare));
     }
 
     [Fact]
     public void ObjectsAreNotSameIfLeftNonReferenceIsLess()
     {
-        MockGenericModel<int> left = new(value: 1);
-        MockGenericModel<int> right = new(value: 2);
-
-        Assert.Equal(expected: -1, ReferenceObjectHelpers.Compare(left: left, right: right, cmp: this._compare));
+        Assert.Equal(expected: -1, ReferenceObjectHelpers.Compare(left: One, right: Two, cmp: this._compare));
     }
 
     [Fact]
     public void ObjectsAreNotSameIfRightIsNull()
     {
-        MockGenericModel<int> left = new(value: 1);
         MockGenericModel<int>? right = null;
 
-        Assert.Equal(expected: 1, ReferenceObjectHelpers.Compare(left: left, right: right, cmp: this._compare));
+        Assert.Equal(expected: 1, ReferenceObjectHelpers.Compare(left: One, right: right, cmp: this._compare));
     }
 
     [Fact]
     public void ObjectsAreSameIfTheirNonReferencePartsAreEquals()
     {
-        const int value = 1;
-        MockGenericModel<int> left = new(value);
-        MockGenericModel<int> right = new(value);
-
-        Assert.Equal(expected: 0, ReferenceObjectHelpers.Compare(left: left, right: right, cmp: this._compare));
+        Assert.Equal(expected: 0, ReferenceObjectHelpers.Compare(left: One, right: OtherOne, cmp: this._compare));
     }
 
     [Fact]
     public void ObjectsAreSameIfTheyAreSameReference()
     {
-        MockGenericModel<int> obj = new(value: 1);
-
-        Assert.Equal(expected: 0, ReferenceObjectHelpers.Compare(left: obj, right: obj, cmp: this._compare));
+        Assert.Equal(expected: 0, ReferenceObjectHelpers.Compare(left: One, right: One, cmp: this._compare));
     }
 }
