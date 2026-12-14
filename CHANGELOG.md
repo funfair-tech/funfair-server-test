@@ -25,6 +25,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - ValidatorTestBase.EverythingValid is now protected internal abstract
 - Dependencies - Updated Roslynator.Analyzers to 5.1.0
 - Dependencies - Updated Meziantou.Analyzer to 3.0.357
+- Dependencies - Updated Credfeto.SourceGeneration.Helpers to 0.0.9.643
 ### Deprecated
 ### Removed
 ### Deployment Changes
