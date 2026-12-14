@@ -16,7 +16,6 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - FTS001-FTS004 analyzers no longer miss non-canonical dispatcher builder/provider shapes (#550)
 - AOT dispatcher test analyzer now recognises DispatcherCaseTables methods
 ### Changed
-- Dependencies - Updated Meziantou.Analyzer to 3.0.354
 - DependencyInjectionTestsBase - resolve services once in RequireServiceCommon
 - Assertion helpers - build failure messages only when an assertion fails (placeholder)
 - Dependencies - Updated Credfeto.Enumeration to 1.2.175.2775
@@ -25,6 +24,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Breaking: BuildDispatcherCases on the *TestBase<> classes replaced by DispatcherCaseTables
 - ValidatorTestBase.EverythingValid is now protected internal abstract
 - Dependencies - Updated Roslynator.Analyzers to 5.1.0
+- Dependencies - Updated Meziantou.Analyzer to 3.0.355
 ### Deprecated
 ### Removed
 ### Deployment Changes
